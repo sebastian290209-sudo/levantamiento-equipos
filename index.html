@@ -226,19 +226,23 @@ function prep(im,long=3000,rot=0){const k=long/Math.max(im.width,im.height);let 
  return Promise.all([mk(gray),mk(bin)])}
 const wordsOf=t=>(t.match(/[A-Za-z0-9]{3,}/g)||[]).length;
 function mergeLines(texts){const seen=new Set(),out=[];for(const t of texts)for(const l of t.split(/\n/)){const L=l.trim();if(L.length<2)continue;const key=L.toLowerCase().replace(/[^a-z0-9]/g,"");if(key.length<2||seen.has(key))continue;seen.add(key);out.push(L)}return out.join("\n")}
-async function runOCR(blob,idx){const m=$("ocrMsg");const plate=idx===3;const say=t=>m.innerHTML='<div class="msg">🔎 '+t+'</div>';
- say("Preparando lectura… (la primera vez descarga el motor OCR; requiere internet)");
+let ocrChain=Promise.resolve();function runOCR(b,i){ocrChain=ocrChain.then(()=>runOCR_(b,i)).catch(()=>{});return ocrChain}
+async function runOCR_(blob,idx){const m=$("ocrMsg");const plate=idx===3;let stage="iniciando";const emsg=e=>String((e&&(e.message||e.stack))||e).slice(0,300);const say=t=>m.innerHTML='<div class="msg">🔎 '+t+'</div>';
+ say("Preparando lectura… (la primera vez descarga el motor OCR)");stage="cargando el motor (tesseract.min.js)";
  let worker;
  try{await loadTess();
-  worker=await Tesseract.createWorker("eng",1,tessLocal?{workerPath:TESS_LOCAL+"worker.min.js",corePath:TESS_LOCAL,langPath:TESS_LOCAL,gzip:true}:{});
-  const im=await loadImg(blob);const texts=[];let step=0;
-  const pass=async(img,psm,label)=>{step++;say(`${label} (pasada ${step})…`);await worker.setParameters({tessedit_pageseg_mode:String(psm),preserve_interword_spaces:"1"});const r=await worker.recognize(img);texts.push(r.data.text);return r.data.text};
-  if(!plate){const [g]=await prep(im,2400);const t=await pass(g,6,"Leyendo foto");await worker.terminate();worker=null;
+  stage="iniciando el motor OCR ("+(tessLocal?"archivos locales":"CDN")+")";
+  try{worker=await Tesseract.createWorker("eng",1,tessLocal?{workerPath:TESS_LOCAL+"worker.min.js",corePath:TESS_LOCAL,langPath:TESS_LOCAL,gzip:true}:{})}
+  catch(e1){if(!tessLocal)throw e1;stage="el motor local falló ("+emsg(e1)+"); probando por internet";say("Reintentando por internet…");worker=await Tesseract.createWorker("eng",1,{})}
+  stage="preparando la imagen (contraste y tamaño)";const im=await loadImg(blob);const texts=[],errs=[];let step=0;const sp=async(...a)=>{try{return await prep(...a)}catch(e){errs.push("imagen: "+emsg(e));return [blob,blob]}};
+  const pass=async(img,psm,label)=>{step++;stage="leyendo la imagen, "+label;say(`${label} (pasada ${step})…`);try{await worker.setParameters({tessedit_pageseg_mode:String(psm),preserve_interword_spaces:"1"});const r=await worker.recognize(img);texts.push(r.data.text);return r.data.text}catch(e){errs.push(label+": "+emsg(e));return ""}};
+  if(!plate){const [g]=await sp(im,2400);const t=await pass(g,6,"Leyendo foto");await worker.terminate();worker=null;if(!texts.length&&errs.length)throw new Error(errs[0]);
    const found=detectTag(t);if(found&&!curTag)selectEq(found,true);else m.innerHTML=curTag?"":'<div class="msg ok">Foto 1 leída. No se detectó un TAG: elige el equipo en la lista.</div>';return}
-  let [g,b]=await prep(im,3000,0);
+  let [g,b]=await sp(im,3000,0);
   await pass(g,6,"Placa (contraste)");await pass(g,11,"Placa (texto disperso)");await pass(b,6,"Placa (binarizada)");await pass(b,11,"Placa (binarizada, dispersa)");
-  if(wordsOf(mergeLines(texts))<25){for(const rot of [90,270,180]){const [gr]=await prep(im,3000,rot);await pass(gr,6,"Probando rotación "+rot+"°")}}
+  if(wordsOf(mergeLines(texts))<25){for(const rot of [90,270,180]){const [gr]=await sp(im,3000,rot);await pass(gr,6,"Probando rotación "+rot+"°")}}
   await worker.terminate();worker=null;
+  if(!texts.length)throw new Error(errs.join(" | ")||"no se obtuvo texto");
   const all_=mergeLines(texts);
   const found=detectTag(all_);if(found&&!curTag)selectEq(found,true);
   parsePlate(all_);
@@ -246,8 +250,8 @@ async function runOCR(blob,idx){const m=$("ocrMsg");const plate=idx===3;const sa
   const fin=[];for(const t of texts){const ex=extractTec(t);const have=new Set(fin.map(o=>base(o[0])));const firstPass=!fin.length;for(const o of ex){if(firstPass||!have.has(base(o[0])))fin.push(o)}}
   if(!fin.length)for(const o of extractTec(all_))fin.push(o);
   const n=mergeTec(fin);
-  $("ocrMsg").insertAdjacentHTML("afterbegin",`<div class="msg ok">⚙ ${n} datos técnicos agregados desde la placa. Revisa abajo y completa lo que falte tocando el texto leído.</div>`)}
- catch(e){if(worker)try{await worker.terminate()}catch(_){};m.innerHTML='<div class="msg err">No se pudo ejecutar el OCR (¿sin internet?). Escribe/elige los datos manualmente; la foto queda guardada igual.</div>'}}
+  $("ocrMsg").insertAdjacentHTML("afterbegin",`<div class="msg ok">⚙ ${n} datos técnicos agregados desde la placa. Revisa abajo y completa lo que falte tocando el texto leído.</div>${errs.length?`<div class="msg err">Algunas pasadas fallaron (${errs.length}): ${errs[0].replace(/</g,"&lt;")}</div>`:""}`)}
+ catch(e){if(worker)try{await worker.terminate()}catch(_){};m.innerHTML='<div class="msg err"><b>No se pudo leer la foto.</b> Paso: '+stage+'.<br>Detalle: '+emsg(e).replace(/</g,"&lt;")+'<br>Escribe o elige los datos manualmente; la foto queda guardada igual. Envíame una captura de este mensaje para corregirlo.</div>'}}
 function detectTag(txt){const t=txt.toUpperCase().replace(/[‐‑–—_ ]/g,"-").replace(/-+/g,"-");const m=t.match(/[A-Z]{2,5}-?\d{3,4}/g)||[];
  for(const x of m){const k=x.includes("-")?x:x.replace(/^([A-Z]+)(\d+)$/,"$1-$2");if(EQMAP[k])return k}return""}
 const BRANDS=["Dell","HP","Hewlett","Lenovo","Asus","Acer","Apple","Samsung","LG","Epson","Cisco","Canon","Brother","Toshiba","MSI","Huawei","Xerox","Ricoh","Kyocera"];

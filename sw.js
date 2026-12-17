@@ -1,4 +1,4 @@
-const V="lev-v1";
+const V="lev-v2";
 const CORE=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","tess/tesseract.min.js","tess/worker.min.js","tess/tesseract-core-simd-lstm.wasm.js","tess/tesseract-core-lstm.wasm.js","tess/eng.traineddata.gz"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(V).then(c=>Promise.allSettled(CORE.map(u=>c.add(u)))).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
