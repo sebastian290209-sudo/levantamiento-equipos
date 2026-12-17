@@ -36,7 +36,7 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 <noscript><div style="background:#fff3cd;padding:14px">Este visor no ejecuta JavaScript. Abre la aplicación con Chrome o Safari.</div></noscript>
 <div id="boot">⏳ Cargando… Si este mensaje no desaparece, el visor donde abriste el archivo (WhatsApp, correo, Archivos, vista previa) no ejecuta la aplicación. Ábrela desde el enlace HTTPS o con Chrome / Safari.</div>
 <script>window.addEventListener("error",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+(e.message||e)+" — toma captura y envíala para corregirlo."}});window.addEventListener("unhandledrejection",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+((e.reason&&e.reason.message)||e.reason)}});</script>
-<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v8</small></h1>
+<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v9</small></h1>
 <nav><button id="nForm" class="on">Nuevo</button><button id="nList">Registros (<span id="cnt">0</span>)</button><button id="nExp">Exportar</button></nav></header>
 <main>
 <section id="vForm">
@@ -148,7 +148,11 @@ $("camShot").onclick=async()=>{if(!cstream)return;let blob=null;
  if(!blob){const v=$("cvid");const c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0);blob=await new Promise(r=>c.toBlob(r,"image/jpeg",0.97))}
  await addPhoto(blob)};
 // archivo original, sin recomprimir
-async function fromFile(e){const f=e.target.files[0];e.target.value="";if(!f)return;if(!camTarget)camTarget=nextTarget();await addPhoto(f)}
+// Copia el archivo a memoria de inmediato: en Chrome Android el permiso del File se pierde si se lee tarde
+async function slurp(f){let err;for(let k=0;k<3;k++){try{const buf=await f.arrayBuffer();return new Blob([buf],{type:f.type||""})}catch(e){err=e;await new Promise(r=>setTimeout(r,300))}}throw err}
+async function fromFile(e){const f=e.target.files[0];if(!f){e.target.value="";return}
+ let mem;try{mem=await slurp(f)}catch(er){e.target.value="";$("ocrMsg").innerHTML='<div class="msg err"><b>No se pudo leer la foto del selector</b> ('+String(er.message||er).replace(/</g,"&lt;")+').<br>Vuelve a elegirla (si sigue igual, cópiala a otra carpeta o tómala de nuevo).</div>';return}
+ e.target.value="";if(!camTarget)camTarget=nextTarget();await addPhoto(mem)}
 $("cam").onchange=fromFile;$("gal").onchange=fromFile;
 /* ---------- datos técnicos ---------- */
 function tecRow(k="",v=""){const d=document.createElement("div");d.className="trow";d.innerHTML='<input placeholder="Dato (ej. Potencia)"><input placeholder="Valor (ej. 15 kW)"><button class="btn red sm" type="button">×</button>';const [a,b,x]=d.children;a.value=k;b.value=v;x.onclick=()=>d.remove();$("tec").appendChild(d)}
