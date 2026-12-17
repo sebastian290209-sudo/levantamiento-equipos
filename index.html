@@ -36,10 +36,11 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 <noscript><div style="background:#fff3cd;padding:14px">Este visor no ejecuta JavaScript. Abre la aplicación con Chrome o Safari.</div></noscript>
 <div id="boot">⏳ Cargando… Si este mensaje no desaparece, el visor donde abriste el archivo (WhatsApp, correo, Archivos, vista previa) no ejecuta la aplicación. Ábrela desde el enlace HTTPS o con Chrome / Safari.</div>
 <script>window.addEventListener("error",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+(e.message||e)+" — toma captura y envíala para corregirlo."}});window.addEventListener("unhandledrejection",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+((e.reason&&e.reason.message)||e.reason)}});</script>
-<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v9</small></h1>
+<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v10</small></h1>
 <nav><button id="nForm" class="on">Nuevo</button><button id="nList">Registros (<span id="cnt">0</span>)</button><button id="nExp">Exportar</button></nav></header>
 <main>
 <section id="vForm">
+<div id="compBar" class="hide" style="background:#fff4d6;border:1px solid #e0b43c;border-radius:10px;padding:10px;margin-bottom:10px;font-weight:600"></div>
 <div class="card">
 <b>Equipo a levantar</b> <small>(del listado SAP PM: <span id="eqProg"></span>)</small>
 <input id="f_eq" list="eqlist" placeholder="Escribe TAG o nombre (ej. CHL-0001)" autocomplete="off">
@@ -63,7 +64,7 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 <div class="card">
 <div class="row"><div><label>Código de activo</label>
 <div style="display:flex;gap:6px"><input id="f_activo" placeholder="Ej. AF-001234"><button class="btn sec sm" id="scanBtn" type="button">📷 Escanear</button></div></div>
-<div><label>Tipo de equipo / objeto</label><input id="f_tipo" list="tipos" placeholder="Ej. Chiller, Bomba, UMA"></div></div><datalist id="tipos"><option>Chiller</option><option>Bomba</option><option>Motor</option><option>Torre de enfriamiento</option><option>UMA / Manejadora</option><option>Fan coil</option><option>Tablero eléctrico</option><option>Computador</option><option>Otro</option></datalist>
+<div><label id="lblTipo">Tipo de equipo / objeto</label><input id="f_tipo" list="tipos" placeholder="Ej. Chiller, Bomba, UMA"></div></div><datalist id="tipos"><option>Chiller</option><option>Bomba</option><option>Motor</option><option>Torre de enfriamiento</option><option>UMA / Manejadora</option><option>Fan coil</option><option>Tablero eléctrico</option><option>Computador</option><option>Otro</option></datalist>
 <div class="row"><div><label>Marca</label><input id="f_marca" list="marcas"></div><div><label>Modelo</label><input id="f_modelo"></div></div>
 <datalist id="marcas"><option>Dell</option><option>HP</option><option>Lenovo</option><option>Asus</option><option>Acer</option><option>Apple</option><option>Samsung</option><option>LG</option><option>Epson</option><option>Cisco</option><option>Canon</option><option>Brother</option></datalist>
 <label>Número de serie</label><input id="f_serie" autocapitalize="characters">
@@ -492,7 +493,7 @@ $("scanClose").onclick=stopScan;
 /* ---------- listado de equipos ---------- */
 const fields=["activo","tipo","marca","modelo","serie","usuario","ubic","estado","obs"];
 fields.forEach(k=>$("f_"+k).addEventListener("input",ev=>{ev.target.dataset.src="user"}));
-$("f_eq").addEventListener("change",()=>{const k=$("f_eq").value.split(" — ")[0].trim().toUpperCase();if(EQMAP[k])selectEq(k,false);else if(!k)selectEq("",false)});
+$("f_eq").addEventListener("change",()=>{if(compOf)return;const k=$("f_eq").value.split(" — ")[0].trim().toUpperCase();if(EQMAP[k])selectEq(k,false);else if(!k)selectEq("",false)});
 async function selectEq(tag,auto){curTag=tag;const e=EQMAP[tag];
  if(!e){$("eqInfo").innerHTML="";$("f_eq").value="";renderPhotos();return}
  $("f_eq").value=e.t+" — "+e.n;
@@ -502,8 +503,8 @@ async function selectEq(tag,auto){curTag=tag;const e=EQMAP[tag];
  f("f_marca",e.m);f("f_modelo",e.mo);f("f_serie",e.s);f("f_tipo",e.n.split(/\s+#|\s+\S*-\d{4}$/)[0]);f("f_ubic",e.sede+" · "+e.ut);
  $("eqInfo").innerHTML=`<div class="msg ${auto?"":"ok"}">${auto?"🤖 Equipo detectado en la foto: ":"✔ "}<b>${e.t}</b> · ${e.n}<br><small>${e.sede} · UT ${e.ut}${e.m?" · Lista: "+e.m+" "+e.mo+" S/N "+e.s:" · sin marca/modelo/serie en la lista"}</small>${auto?"<br><small>Si no es correcto, escribe otro arriba.</small>":""} <button class="btn sec sm" type="button" id="eqX">Quitar</button></div>`;
  $("eqX").onclick=()=>selectEq("",false);renderPhotos()}
-async function eqProgress(){const done=new Set((await all()).map(r=>r.tag).filter(Boolean));$("eqProg").textContent=`${done.size} de ${EQUIPOS.length} levantados`}
-async function loadRec(r){setTec(r.tec);showRaw(r.ocr||"");fields.forEach(k=>{$("f_"+k).value=r[k]||"";$("f_"+k).dataset.src="user"});editingId=r.id;curTag=r.tag||"";$("f_eq").value=r.tag?r.tag+" — "+(r.nombre||""):"";$("eqInfo").innerHTML="";const ph=await Promise.all(r.fotos.map(mkPhoto));photos=ph.slice(0,4);while(photos.length<4)photos.push(null);extras=ph.slice(4);renderPhotos();show("Form")}
+async function eqProgress(){const done=new Set((await all()).filter(r=>!r.padre).map(r=>r.tag).filter(Boolean));$("eqProg").textContent=`${done.size} de ${EQUIPOS.length} levantados`}
+async function loadRec(r){const par=r.padre?(await all()).find(x=>x.tag===r.padre):null;setTec(r.tec);showRaw(r.ocr||"");fields.forEach(k=>{$("f_"+k).value=r[k]||"";$("f_"+k).dataset.src="user"});editingId=r.id;curTag=r.tag||"";compOf=r.padre?(par||{tag:r.padre,nombre:""}):null;curOfi=r.tagOficial||"";setCompBar();$("f_eq").value=r.tag?r.tag+" — "+(r.nombre||""):"";$("eqInfo").innerHTML="";const ph=await Promise.all(r.fotos.map(mkPhoto));photos=ph.slice(0,4);while(photos.length<4)photos.push(null);extras=ph.slice(4);renderPhotos();show("Form")}
 /* ---------- importar listado de equipos (xlsx SAP / json / csv) ---------- */
 async function inflateRaw(u8){const ds=new DecompressionStream("deflate-raw");const w=ds.writable.getWriter();w.write(u8);w.close();return new Uint8Array(await new Response(ds.readable).arrayBuffer())}
 async function unzip(buf){const u=new Uint8Array(buf),dv=new DataView(buf);let e=u.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error("No es un archivo .xlsx válido");
@@ -538,32 +539,51 @@ async function importList(file){const m=$("eqImpMsg");try{m.innerHTML='<div clas
  catch(e){m.innerHTML='<div class="msg err">No se pudo leer el listado: '+e.message+'</div>'}}
 $("eqImp").onclick=()=>$("eqFile").click();$("eqFile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)importList(f)};
 /* ---------- guardar ---------- */
+/* ---------- componentes (hijos de un equipo) ---------- */
+let compOf=null,curOfi="";
+function setCompBar(){const b=$("compBar");if(compOf){b.classList.remove("hide");b.textContent="🔧 Componente de: "+compOf.tag+(compOf.nombre?" — "+compOf.nombre:"")+" · TAG: "+curTag;$("lblTipo").textContent="Tipo de componente (Motor, Condensador, Compresor…)"}else{b.classList.add("hide");$("lblTipo").textContent="Tipo de equipo / objeto"}}
+async function startComp(parent){clearForm();compOf=parent;const kids=(await all()).filter(x=>x.padre===parent.tag);
+ const n=kids.reduce((a,x)=>{const m=String(x.tag||"").match(/-C(\d+)$/);return Math.max(a,m?+m[1]:0)},0)+1;
+ curTag=parent.tag+"-C"+n;$("f_eq").value=curTag;$("f_ubic").value=parent.ubic||"";$("f_ubic").dataset.src="list";$("f_usuario").value=parent.usuario||"";setCompBar();renderPhotos();show("Form");window.scrollTo(0,0)}
 $("saveBtn").onclick=async()=>{const m=$("saveMsg");const miss=[];
  photos.forEach((p,i)=>{if(!p)miss.push(SLOTS[i])});
  if(miss.length){m.innerHTML=`<div class="msg err">Faltan fotos obligatorias: ${miss.join("; ")}</div>`;return}
  if(!curTag&&!$("f_activo").value.trim()&&!$("f_serie").value.trim()){m.innerHTML='<div class="msg err">Elige un equipo del listado o indica código de activo / serie.</div>';return}
- const E=EQMAP[curTag]||{};const o={thumb:photos[0]&&photos[0].thumb||null,ocr:rawText,tec:getTec(),fecha:new Date().toISOString(),tag:curTag,nombre:E.n||"",sede:E.sede||"",ut:E.ut||"",fotos:[...photos,...extras].filter(Boolean).map(p=>p.blob)};
+ const E=compOf?{}:(EQMAP[curTag]||{});const o={thumb:photos[0]&&photos[0].thumb||null,ocr:rawText,tec:getTec(),fecha:new Date().toISOString(),tag:curTag,nombre:E.n||"",sede:E.sede||"",ut:E.ut||"",fotos:[...photos,...extras].filter(Boolean).map(p=>p.blob),tagOficial:curOfi};
+ if(compOf){o.padre=compOf.tag;o.sede=compOf.sede||"";o.ut=compOf.ut||"";o.nombre=((compOf.nombre||compOf.tag)+" › "+($("f_tipo").value.trim()||"Componente")).slice(0,120)}
  fields.forEach(k=>o[k]=$("f_"+k).value.trim());if(editingId)o.id=editingId;
  await put(o);m.innerHTML='<div class="msg ok">✔ Equipo guardado.</div>';clearForm(false);refresh();eqProgress()};
-function clearForm(msg=true){setTec([]);showRaw("");curTag="";$("f_eq").value="";$("eqInfo").innerHTML="";photos=[null,null,null,null];extras=[];editingId=null;fields.forEach(k=>{const e=$("f_"+k);if(e.tagName==="SELECT")e.selectedIndex=0;else{e.value="";e.dataset.src=""}});$("sug").innerHTML="";$("ocrMsg").innerHTML="";if(msg)$("saveMsg").innerHTML="";renderPhotos()}
+function clearForm(msg=true){compOf=null;curOfi="";setCompBar();setTec([]);showRaw("");curTag="";$("f_eq").value="";$("eqInfo").innerHTML="";photos=[null,null,null,null];extras=[];editingId=null;fields.forEach(k=>{const e=$("f_"+k);if(e.tagName==="SELECT")e.selectedIndex=0;else{e.value="";e.dataset.src=""}});$("sug").innerHTML="";$("ocrMsg").innerHTML="";if(msg)$("saveMsg").innerHTML="";renderPhotos()}
 $("clearBtn").onclick=()=>clearForm();
 async function refresh(){$("cnt").textContent=(await all()).length;eqProgress()}
 /* ---------- lista ---------- */
-async function renderList(){const q=$("q").value.toLowerCase();const rows=(await all()).reverse().filter(r=>!q||[...fields,"tag","nombre","sede"].some(k=>(r[k]||"").toLowerCase().includes(q)));
- const el=$("list");el.innerHTML=rows.length?"":"<p><small>Sin registros.</small></p>";
- rows.forEach(r=>{const d=document.createElement("div");d.className="item";const u=r.thumb?URL.createObjectURL(r.thumb):"";
-  d.innerHTML=`<img src="${u}"><div class="t"><b>${r.tag||r.activo||"(sin TAG)"} · ${r.nombre||(r.marca+" "+r.modelo)}</b><small>S/N ${r.serie} · ${r.usuario} · ${r.ubic}</small><small>${r.estado} · ${r.fotos.length} fotos</small></div><button class="btn sec sm">Editar</button><button class="btn red sm">🗑</button>`;
-  const [be,bd]=d.querySelectorAll("button");
+async function renderList(){const q=$("q").value.toLowerCase();const rows=(await all()).reverse();const el=$("list");
+ const tagsAll=new Set(rows.map(r=>r.tag).filter(Boolean));const kids={};rows.forEach(r=>{if(r.padre&&tagsAll.has(r.padre))(kids[r.padre]=kids[r.padre]||[]).push(r)});
+ Object.values(kids).forEach(a=>a.sort((x,y)=>(x.tag||"").localeCompare(y.tag||"",undefined,{numeric:true})));
+ const hit=r=>!q||[...fields,"tag","nombre","sede","padre"].some(k=>(r[k]||"").toLowerCase().includes(q));
+ const tops=rows.filter(r=>!r.padre||!tagsAll.has(r.padre)).filter(r=>hit(r)||(kids[r.tag]||[]).some(hit));
+ el.innerHTML=tops.length?"":"<p><small>Sin registros.</small></p>";
+ const mk=(r,child)=>{const d=document.createElement("div");d.className="item";if(child)d.style.cssText="margin-left:18px;border-left:3px solid #e0b43c;padding-left:8px";const u=r.thumb?URL.createObjectURL(r.thumb):"";
+  d.innerHTML=`<img src="${u}"><div class="t"><b>${child?"🔧 ":""}${r.tag||r.activo||"(sin TAG)"} · ${r.nombre||(r.marca+" "+r.modelo)}</b><small>${child?(r.tipo||"")+" · ":""}S/N ${r.serie} · ${r.usuario} · ${r.ubic}</small><small>${r.estado} · ${r.fotos.length} fotos${r.padre&&!child?" · componente de "+r.padre:""}</small></div>${!child&&!r.padre&&r.tag?'<button class="btn sec sm">➕ Componente</button>':""}<button class="btn sec sm">Editar</button><button class="btn red sm">🗑</button>`;
+  const bs=d.querySelectorAll("button");const bd=bs[bs.length-1],be=bs[bs.length-2];
+  if(bs.length===3)bs[0].onclick=()=>startComp(r);
   be.onclick=()=>loadRec(r);
-  bd.onclick=async()=>{if(confirm("¿Eliminar este registro?")){await del(r.id);refresh();renderList()}};el.appendChild(d)})}
+  bd.onclick=async()=>{const ch=kids[r.tag]||[];
+   if(!ch.length){if(confirm("¿Eliminar este registro?")){await del(r.id);refresh();renderList()}return}
+   if(confirm(r.tag+" tiene "+ch.length+" componente(s).\n\nAceptar = eliminar el equipo Y sus componentes.\nCancelar = ver otra opción.")){for(const c of ch)await del(c.id);await del(r.id);refresh();renderList();return}
+   if(confirm("¿Eliminar solo "+r.tag+" y conservar los componentes como registros sueltos (mantienen su TAG)?\n\nAceptar = sí, conservarlos.\nCancelar = no borrar nada.")){for(const c of ch){delete c.padre;await put(c)}await del(r.id);refresh();renderList()}};
+  return d};
+ tops.forEach(r=>{el.appendChild(mk(r,false));const ch=kids[r.tag]||[];if(ch.length){const dt=document.createElement("details");dt.style.margin="0 0 8px 8px";if(q)dt.open=true;const sm=document.createElement("summary");sm.textContent="🔧 "+ch.length+" componente"+(ch.length>1?"s":"");sm.style.cssText="cursor:pointer;font-size:13px;padding:4px 0;color:#7a5a00";dt.appendChild(sm);ch.forEach(c=>dt.appendChild(mk(c,true)));el.appendChild(dt)}})}
 $("q").oninput=renderList;
 /* ---------- exportar ---------- */
-const HEAD=["Fecha","TAG","Nombre","Sede","UT","Código de activo","Tipo","Marca","Modelo","Número de serie","Usuario","Ubicación","Estado","Observaciones","Datos técnicos","Texto leído de la placa","Fotos"];
+const HEAD=["Fecha","TAG","TAG padre","Tipo de componente","TAG oficial","Nombre","Sede","UT","Código de activo","Tipo","Marca","Modelo","Número de serie","Usuario","Ubicación","Estado","Observaciones","Datos técnicos","Texto leído de la placa","Fotos"];
 const safe=s=>(s||"sin-codigo").replace(/[^\w\-]+/g,"_");
 const PN=["Vista general","Vista posterior","Vista lateral o conexiones","Placa"];
 const photoNames=(r,n)=>r.fotos.map((b,i)=>`${n}/${i<4?PN[i]:"Foto adicional "+(i-3)} ${r.tag||n}.${extOf(b)}`);
-function csvOf(rows){const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
- return "\ufeff"+[HEAD.map(q).join(";"),...rows.map((r,i)=>[r.fecha.slice(0,16).replace("T"," "),r.tag,r.nombre,r.sede,r.ut,r.activo,r.tipo,r.marca,r.modelo,r.serie,r.usuario,r.ubic,r.estado,r.obs,(r.tec||[]).map(o=>o.k+": "+o.v).join("; "),(r.ocr||"").replace(/\s*\n\s*/g," / "),photoNames(r,uname(r,rows,i)).join(" | ")].map(q).join(";"))].join("\r\n")}
+function orderRows(rows){const tags=new Set(rows.map(r=>r.tag).filter(Boolean));const kids={};rows.forEach(r=>{if(r.padre&&tags.has(r.padre))(kids[r.padre]=kids[r.padre]||[]).push(r)});
+ const out=[];rows.filter(r=>!r.padre||!tags.has(r.padre)).forEach(r=>{out.push(r);(kids[r.tag]||[]).sort((a,b)=>a.tag.localeCompare(b.tag,undefined,{numeric:true})).forEach(c=>out.push(c))});return out}
+function csvOf(rows){rows=orderRows(rows);const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+ return "\ufeff"+[HEAD.map(q).join(";"),...rows.map((r,i)=>[r.fecha.slice(0,16).replace("T"," "),r.tag,r.padre||"",r.padre?r.tipo:"",r.tagOficial||"",r.nombre,r.sede,r.ut,r.activo,r.tipo,r.marca,r.modelo,r.serie,r.usuario,r.ubic,r.estado,r.obs,(r.tec||[]).map(o=>o.k+": "+o.v).join("; "),(r.ocr||"").replace(/\s*\n\s*/g," / "),photoNames(r,uname(r,rows,i)).join(" | ")].map(q).join(";"))].join("\r\n")}
 const uname=(r,rows,i)=>r.tag?safe(r.tag):safe(r.activo||r.serie)+"_"+r.id;
 function dl(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click()}
 const stamp=()=>new Date().toISOString().slice(0,10);
@@ -580,7 +600,7 @@ function zip(files){const enc=new TextEncoder();const parts=[],cd=[];let off=0;
   off+=30+n.length+sz}
  let cds=0;cd.forEach(p=>cds+=p.byteLength||p.length);const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cds,true);e.setUint32(16,off,true);
  return new Blob([...parts,...cd,e.buffer],{type:"application/zip"})}
-$("eZip").onclick=async()=>{const rows=await all();if(!rows.length){$("expMsg").innerHTML='<div class="msg err">No hay registros.</div>';return}
+$("eZip").onclick=async()=>{const rows=orderRows(await all());if(!rows.length){$("expMsg").innerHTML='<div class="msg err">No hay registros.</div>';return}
  const enc=new TextEncoder();const files=[{name:"levantamiento.csv",data:enc.encode(csvOf(rows))}];
  for(let i=0;i<rows.length;i++){const r=rows[i];const names=photoNames(r,uname(r,rows,i));for(let j=0;j<r.fotos.length;j++)files.push({name:names[j],data:new Uint8Array(await r.fotos[j].arrayBuffer())})}
  dl(zip(files),`levantamiento_${stamp()}.zip`);$("expMsg").innerHTML=`<div class="msg ok">ZIP generado con ${rows.length} equipos.</div>`};
