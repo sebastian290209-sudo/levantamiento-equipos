@@ -36,7 +36,7 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 <noscript><div style="background:#fff3cd;padding:14px">Este visor no ejecuta JavaScript. Abre la aplicación con Chrome o Safari.</div></noscript>
 <div id="boot">⏳ Cargando… Si este mensaje no desaparece, el visor donde abriste el archivo (WhatsApp, correo, Archivos, vista previa) no ejecuta la aplicación. Ábrela desde el enlace HTTPS o con Chrome / Safari.</div>
 <script>window.addEventListener("error",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+(e.message||e)+" — toma captura y envíala para corregirlo."}});window.addEventListener("unhandledrejection",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+((e.reason&&e.reason.message)||e.reason)}});</script>
-<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v10</small></h1>
+<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v11</small></h1>
 <nav><button id="nForm" class="on">Nuevo</button><button id="nList">Registros (<span id="cnt">0</span>)</button><button id="nExp">Exportar</button></nav></header>
 <main>
 <section id="vForm">
@@ -238,7 +238,29 @@ function showRaw(t,full){rawText=t;const box=$("rawBox");if(!t&&!full){box.inner
   const add=document.createElement("button");add.textContent="➕";add.type="button";add.className="btn sec sm";add.style.marginRight="6px";
   add.onclick=()=>{const m=l.match(/^(.{2,28}?)\s*[:=]\s*(.+)$/);if(m)tecRow(m[1].trim(),m[2].trim());else tecRow("",l.trim())};d.appendChild(add);
   l.split(/\s+/).forEach(w=>{const sp=document.createElement("span");sp.className="chip";sp.style.margin="0 3px 3px 0";sp.style.display="inline-block";sp.textContent=w;
-   sp.onclick=()=>{if(lastIn){lastIn.value=(lastIn.closest("#tec")&&lastIn.value?lastIn.value+" ":"")+w;lastIn.dataset.src="user";lastIn.focus()}else tecRow("",w)};d.appendChild(sp)});el.appendChild(d)})}
+   sp.onclick=()=>{if(lastIn){lastIn.value=(lastIn.closest("#tec")&&lastIn.value?lastIn.value+" ":"")+w;lastIn.dataset.src="user";lastIn.focus()}else tecRow("",w)};d.appendChild(sp)});el.appendChild(d)});box.appendChild(aiBar())}
+
+/* ---------- Organizar con Copilot (copiar / pegar, sin claves ni APIs) ---------- */
+const AI_PROMPT="Organiza el texto leído (OCR) de una placa de equipo industrial. No inventes datos: usa solo lo que aparece en el texto; si algo no está, déjalo vacío. Corrige solo errores evidentes de OCR (p. ej. O/0). Responde SOLO con un JSON (sin explicación) con esta forma:\n{\"marca\":\"\",\"modelo\":\"\",\"serie\":\"\",\"descripcion\":\"\",\"datos_tecnicos\":[{\"etiqueta\":\"\",\"valor\":\"\",\"unidad\":\"\"}]}\nEn datos_tecnicos incluye solo magnitudes técnicas de la placa (voltaje, corriente, frecuencia, potencia, presión, peso, fases, IP, refrigerante, fecha de fabricación, norma, etc.).\n\nTexto leído:\n";
+function parseAI(txt){let t=String(txt||"").trim();const f=t.match(/```(?:json)?\s*([\s\S]*?)```/i);if(f)t=f[1];const a=t.indexOf("{"),b=t.lastIndexOf("}");if(a<0||b<=a)throw new Error("no encontré un JSON en la respuesta");
+ t=t.slice(a,b+1).replace(/[“”]/g,'"').replace(/,\s*([}\]])/g,"$1");const o=JSON.parse(t);return o}
+function applyAI(o){const f=(id,v)=>{v=String(v==null?"":v).trim();if(!v)return 0;const el=$(id);if(!el.value||el.dataset.src==="ocr"){el.value=v;el.dataset.src="ocr";return 1}return 0};
+ let n=f("f_marca",o.marca)+f("f_modelo",o.modelo)+f("f_serie",o.serie)+f("f_tipo",o.descripcion||o.tipo);
+ const arr=Array.isArray(o.datos_tecnicos)?o.datos_tecnicos:[];let nt=0;
+ for(const d of arr){const k=String(d.etiqueta||d.k||"").trim(),v=(String(d.valor==null?"":d.valor)+" "+String(d.unidad||"")).trim();if(!k||!v||v.length>40)continue;
+  const cur=getTec();if(cur.some(r=>r.k.toLowerCase()===k.toLowerCase()&&r.v.replace(/\s/g,"").toLowerCase()===v.replace(/\s/g,"").toLowerCase()))continue;
+  let kk=k,i=2;while(getTec().some(r=>r.k.toLowerCase()===kk.toLowerCase()))kk=k+" "+i++;tecRow(kk,v);nt++}
+ return {n,nt}}
+function aiBar(){const d=document.createElement("div");d.style.cssText="margin-top:10px;padding:10px;border:1px dashed #0b5cab;border-radius:10px";
+ d.innerHTML='<b>🤖 Organizar con Copilot</b> <small>(opcional; tú copias y pegas, la app no envía nada)</small><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sec sm" type="button" id="aiCopy">1) Copiar y abrir Copilot</button><button class="btn sec sm" type="button" id="aiPaste">2) Pegar respuesta</button></div><textarea id="aiTxt" class="hide" rows="5" placeholder="Pega aquí la respuesta de Copilot" style="width:100%;margin-top:6px"></textarea><button class="btn sm hide" type="button" id="aiApply" style="margin-top:6px">Aplicar respuesta</button><div id="aiMsg"></div>';
+ const say=(t,ok)=>d.querySelector("#aiMsg").innerHTML='<div class="msg '+(ok?"ok":"err")+'">'+t+'</div>';
+ const run=txt=>{try{const r=applyAI(parseAI(txt));say("Listo: "+r.n+" campo(s) y "+r.nt+" dato(s) técnicos agregados. Verifica contra la foto; no se cambió lo que ya escribiste.",true);d.querySelector("#aiTxt").classList.add("hide");d.querySelector("#aiApply").classList.add("hide")}catch(e){say("No pude leer la respuesta: "+String(e.message).replace(/</g,"&lt;")+". Pégala en el cuadro y toca «Aplicar respuesta».");d.querySelector("#aiTxt").classList.remove("hide");d.querySelector("#aiApply").classList.remove("hide")}};
+ d.querySelector("#aiCopy").onclick=async()=>{const text=AI_PROMPT+rawText;let ok=false;try{await navigator.clipboard.writeText(text);ok=true}catch(e){}
+  if(!ok){const ta=d.querySelector("#aiTxt");ta.value=text;ta.classList.remove("hide");ta.select();try{ok=document.execCommand("copy")}catch(e){}ta.value="";ta.classList.add("hide")}
+  say(ok?"Copiado. En Copilot pega (mantén pulsado → Pegar), envía y copia su respuesta; vuelve aquí y toca «2) Pegar respuesta».":"No pude copiar automáticamente.",ok);window.open("https://copilot.microsoft.com","_blank")};
+ d.querySelector("#aiPaste").onclick=async()=>{let t="";try{t=await navigator.clipboard.readText()}catch(e){}
+  if(t&&/\{/.test(t))run(t);else{const ta=d.querySelector("#aiTxt");ta.classList.remove("hide");d.querySelector("#aiApply").classList.remove("hide");say("No pude leer el portapapeles (o no hay JSON). Pega la respuesta en el cuadro y toca «Aplicar respuesta».")}};
+ d.querySelector("#aiApply").onclick=()=>run(d.querySelector("#aiTxt").value);return d}
 /* ---------- recorte de la placa ---------- */
 let cropBlob=null,cropRect=null,cropCv=null,cropDrag=null;
 async function openCrop(blob){cropBlob=blob;$("cropModal").classList.remove("hide");$("cropInfo").textContent="Cargando foto…";
@@ -337,7 +359,7 @@ let ppFail=false;
 async function ppPass(im,say,long){if(!window.PP)await loadScript(PP_BASE+"pp.js");if(!window.PP)throw new Error("no cargó pp.js");
  const lines=await PP.run(im,{long:long||1920,prog:t=>say(t)});const rows=PP.rows(lines);const cm=c=>Math.max(0,Math.min(100,(c-.5)*200));
  const words=[],ls=[];rows.forEach(r=>{const ws=r.text.split(/\s+/).filter(Boolean).map(t=>({t,c:cm(r.conf)}));ls.push({words:ws});ws.forEach(w=>words.push({text:w.t,confidence:w.c}))});
- return {text:rows.map(r=>r.text).join("\n"),words,lines:ls,pp:true,rot:lines.rot||0,rows:rows.map(r=>({text:r.text,conf:r.conf}))}}
+ return {text:rows.map(r=>r.text).join("\n"),words,lines:ls,pp:true,rot:lines.rot||0,rows:rows.map(r=>({text:r.text,conf:r.conf})),boxes:lines.map(l=>({text:l.text,conf:l.conf,cx:l.cx,cy:l.cy,l:l.l,w:l.w,th:l.th}))}}
 const PP_BASE=new URL("ocr/",location.href).href;
 function ppPrefetch(){if(location.protocol==="file:"||!navigator.onLine||!("caches" in window))return;
  ["ort.min.js","ort-wasm-simd-threaded.mjs","ort-wasm-simd-threaded.wasm","det.onnx","rec.onnx","keys.txt","pp.js"].reduce((p,f)=>p.then(()=>fetch(PP_BASE+f).then(r=>r.arrayBuffer()).catch(()=>{})),Promise.resolve())}
@@ -367,7 +389,7 @@ async function runOCR_(blob,idx,region){const m=$("ocrMsg");const plate=idx===3;
   const all_=mergeLines(passes.map(p=>p.text));
   const found=detectTag(all_);if(found&&!curTag)selectEq(found,true);
   let fin,good,desc;
-  if(pp){const rows=ppClean(pp.rows);fin=tecFromRows(rows);const id=idFromRows(rows);good=rows.map(r=>r.text).join("\n");desc=id.desc;if(desc)fin.unshift(["Descripción",desc]);applyId(id,plateInfo(good).loose);showRaw(good,pp.text)}
+  if(pp){const rows=ppClean(pp.rows);fin=tecFromRows(rows);const id=idFromRows(rows);const ib=idFromBoxes(pp.boxes);id.serie=[...new Set([...ib.serie,...id.serie])];id.modelo=[...new Set([...ib.modelo,...id.modelo])];good=rows.map(r=>r.text).join("\n");desc=id.desc;if(desc)fin.unshift(["Descripción",desc]);applyId(id,plateInfo(good).loose);showRaw(good,pp.text)}
   else{fin=collectTec(passes);good=goodLines(passes);desc=describeFromGood(good)||describeEquip(passes);if(desc)fin.unshift(["Descripción",desc]);parsePlate(good||all_);showRaw(good,all_)}
   const n=mergeTec(fin);if(desc){const f0=$("f_tipo");if(!f0.value||f0.dataset.src==="list"){f0.value=desc;f0.dataset.src="ocr"}}const secs=Math.round((Date.now()-t0)/1000);
   window.__ocrDbg={fin,good,all_,desc,pp:!!pp};
@@ -476,6 +498,18 @@ function idFromRows(rows){const R=rows.map(r=>r.text);const ser=[],mod=[];let de
  mod.sort((a,b)=>a.pri-b.pri);
  const uniq=a=>[...new Set(a)];
  return {marca:brandGuess(rows),serie:uniq(ser),modelo:uniq(mod.map(x=>x.v)),desc}}
+
+// Emparejado por posición: etiqueta suelta y su valor a la derecha o debajo
+function idFromBoxes(boxes){const out={serie:[],modelo:[]};if(!boxes||!boxes.length)return out;
+ const B=boxes.filter(b=>b.conf>=0.7).map(b=>({...b,h:Math.min(b.l,b.w),x0:b.cx-Math.max(b.l,b.w)/2,x1:b.cx+Math.max(b.l,b.w)/2})).filter(b=>Math.abs(b.th)<0.35);
+ const labS=new RegExp("^[^A-Za-z]*(?:"+SERL+")\\s?(?:N[OGC0]\\.?)?[\\s:.#]*$","i"),labM=new RegExp("^[^A-Za-z]*(?:"+MODL+")\\s?(?:N[OGC0]\\.?)?[\\s:.#]*$","i");
+ const cand=(b)=>{const first=t=>{for(const w of t.split(/\s+/).slice(0,2)){const v=w.replace(/:/g,"");if(v)return v}return""};
+  const right=B.filter(c=>c!==b&&Math.abs(c.cy-b.cy)<Math.max(b.h,c.h)*0.7&&c.x0>=b.x1-b.h&&c.x0-b.x1<b.h*12).sort((p,q)=>p.x0-q.x0);
+  const below=B.filter(c=>c!==b&&c.cy>b.cy+b.h*0.4&&c.cy-b.cy<b.h*3.2&&c.x1>b.x0-b.h&&c.x0<b.x1+b.h).sort((p,q)=>p.cy-q.cy||p.x0-q.x0);
+  return [...right,...below]};
+ for(const b of B){const isS=labS.test(b.text),isM=!isS&&labM.test(b.text);if(!isS&&!isM)continue;
+  for(const c of cand(b)){if(labS.test(c.text)||labM.test(c.text)||new RegExp(MODL+"|"+SERL,"i").test(c.text))continue;const v=tokOk((c.text.split(/\s+/)[0]||"").replace(/:/g,""),isS?"serie":"modelo");if(v){(isS?out.serie:out.modelo).push(v);break}}}
+ return out}
 function applyId(id,loose){const f=(el,v)=>{el=$(el);if(v&&(!el.value||el.dataset.src==="list")){el.value=v;el.dataset.src="ocr"}};
  f("f_marca",id.marca);f("f_serie",id.serie[0]);f("f_modelo",id.modelo[0]);
  const c=$("sug");c.innerHTML="";const add=(tag,fid,v)=>{const sp=document.createElement("span");sp.className="chip";sp.textContent=tag+": "+v;sp.onclick=()=>{$(fid).value=v;$(fid).dataset.src="user"};c.appendChild(sp)};
