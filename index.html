@@ -36,7 +36,7 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 <noscript><div style="background:#fff3cd;padding:14px">Este visor no ejecuta JavaScript. Abre la aplicación con Chrome o Safari.</div></noscript>
 <div id="boot">⏳ Cargando… Si este mensaje no desaparece, el visor donde abriste el archivo (WhatsApp, correo, Archivos, vista previa) no ejecuta la aplicación. Ábrela desde el enlace HTTPS o con Chrome / Safari.</div>
 <script>window.addEventListener("error",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+(e.message||e)+" — toma captura y envíala para corregirlo."}});window.addEventListener("unhandledrejection",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+((e.reason&&e.reason.message)||e.reason)}});</script>
-<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v11</small></h1>
+<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v12</small></h1>
 <nav><button id="nForm" class="on">Nuevo</button><button id="nList">Registros (<span id="cnt">0</span>)</button><button id="nExp">Exportar</button></nav></header>
 <main>
 <section id="vForm">
@@ -46,6 +46,7 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 <input id="f_eq" list="eqlist" placeholder="Escribe TAG o nombre (ej. CHL-0001)" autocomplete="off">
 <datalist id="eqlist"></datalist>
 <div id="eqInfo"></div>
+<button class="btn sec sm" type="button" id="detTag" style="margin-top:6px">🔎 Detectar TAG en la foto 1</button>
 <div style="margin-top:8px"><small id="eqCount"></small> <button class="btn sec sm" type="button" id="eqImp">📥 Cargar listado de equipos</button><input type="file" id="eqFile" class="hide" accept=".xlsx,.json,.csv"></div>
 <div id="eqImpMsg"></div>
 </div>
@@ -116,8 +117,8 @@ $("nForm").onclick=()=>show("Form");$("nList").onclick=()=>show("List");$("nExp"
 /* ---------- fotos ---------- */
 function renderPhotos(){const el=$("photos");el.innerHTML="";
  const mk=(label,p,i,extra)=>{const d=document.createElement("div");d.className="slot "+(p?"ok":"req");
-  d.innerHTML=p?`${p.url?`<img src="${p.url}">`:`<div style="padding:10px;font-size:12px;color:#14633a">✔ Foto guardada<br>(sin vista previa)</div>`}<div class="tag">${curTag?curTag+" · ":""}${label}</div><button class="x" type="button">×</button>`:`📷<br>${label}`;
-  d.onclick=ev=>{if(ev.target.className==="x"){if(extra)extras.splice(i,1);else photos[i]=null;renderPhotos();return}pick(i,extra)};el.appendChild(d)};
+  d.innerHTML=p?`${p.url?`<img src="${p.url}">`:p.pending?`<div style="padding:10px;font-size:12px;color:#14633a">✔ Foto guardada<br>⏳ preparando vista previa…</div>`:`<div style="padding:10px;font-size:12px;color:#14633a">✔ Foto guardada<br>(sin vista previa)</div>`}<div class="tag">${curTag?curTag+" · ":""}${label}</div><button class="x" type="button">×</button>${extra?'<button class="x pl" type="button" data-plate="1" style="left:4px;right:auto;background:#0b5cab;font-size:13px;width:auto;padding:0 8px;border-radius:12px">🔍 placa</button>':""}`:`📷<br>${label}`;
+  d.onclick=ev=>{if(ev.target.dataset&&ev.target.dataset.plate){ev.stopPropagation();openCrop(p.blob);return}if(ev.target.className==="x"){if(extra)extras.splice(i,1);else photos[i]=null;renderPhotos();return}pick(i,extra)};el.appendChild(d)};
  SLOTS.forEach((l,i)=>mk(l,photos[i],i,false));
  extras.forEach((p,i)=>mk("Extra "+(i+1),p,i,true));
  const a=document.createElement("div");a.className="slot";a.innerHTML="➕<br>Foto adicional";a.onclick=()=>pick(extras.length,true);el.appendChild(a)}
@@ -140,10 +141,11 @@ async function pick(i,extra){camTarget={i,extra};$("camModal").classList.remove(
 function closeCam(){if(cstream)cstream.getTracks().forEach(t=>t.stop());cstream=null;track=null;$("camModal").classList.add("hide")}
 $("camClose").onclick=closeCam;
 $("camGal").onclick=()=>{$("gal").click()};
-async function addPhoto(blob){blob=await fixType(blob);const p=await mkPhoto(blob);const {i,extra}=camTarget;
- if(extra)extras[i]=p;else photos[i]=p;renderPhotos();
- if(!extra&&i===0)runOCR(blob,0);if(!extra&&i===3)openCrop(blob);
- camTarget=nextTarget();if(!$("camModal").classList.contains("hide"))camLabel()}
+async function addPhoto(blob){blob=await fixType(blob);const {i,extra}=camTarget;const p={blob,url:"",thumb:null,pending:true};
+ if(extra)extras[i]=p;else photos[i]=p;renderPhotos();camTarget=nextTarget();if(!$("camModal").classList.contains("hide"))camLabel();
+ await new Promise(r=>setTimeout(r,30)); // deja pintar el recuadro antes de trabajar
+ p.tp=mkPhoto(blob).then(q=>{p.url=q.url;p.thumb=q.thumb;p.err=q.err;p.pending=false;renderPhotos()});
+ if(!extra&&i===3)openCrop(blob)}
 $("camShot").onclick=async()=>{if(!cstream)return;let blob=null;
  try{if(window.ImageCapture)blob=await new ImageCapture(track).takePhoto()}catch(e){}
  if(!blob){const v=$("cvid");const c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0);blob=await new Promise(r=>c.toBlob(r,"image/jpeg",0.97))}
@@ -356,16 +358,26 @@ function collectTec(passes){const nw=x=>String(x).toLowerCase().replace(/[^a-z0-
  return fin.filter(([k,v],i)=>{const c=canon(k);if(!c||k.length>3)return true;return !fin.some(([k2,v2],j)=>j!==i&&k2.length>3&&canon(k2)===c&&num(v2)===num(v))})}
 // Lector principal: PP-OCRv4 (ocr/pp.js). Devuelve una "pasada" compatible con el resto del código.
 let ppFail=false;
-async function ppPass(im,say,long){if(!window.PP)await loadScript(PP_BASE+"pp.js");if(!window.PP)throw new Error("no cargó pp.js");
- const lines=await PP.run(im,{long:long||1920,prog:t=>say(t)});const rows=PP.rows(lines);const cm=c=>Math.max(0,Math.min(100,(c-.5)*200));
- const words=[],ls=[];rows.forEach(r=>{const ws=r.text.split(/\s+/).filter(Boolean).map(t=>({t,c:cm(r.conf)}));ls.push({words:ws});ws.forEach(w=>words.push({text:w.t,confidence:w.c}))});
- return {text:rows.map(r=>r.text).join("\n"),words,lines:ls,pp:true,rot:lines.rot||0,rows:rows.map(r=>({text:r.text,conf:r.conf})),boxes:lines.map(l=>({text:l.text,conf:l.conf,cx:l.cx,cy:l.cy,l:l.l,w:l.w,th:l.th}))}}
+let ppWorker=null,ppSeq=0;const ppWait={};
+function getPPWorker(){if(ppWorker!==null)return ppWorker||null;
+ try{if(typeof OffscreenCanvas==="undefined"||!window.Worker||location.protocol==="file:"){ppWorker=false;return null}
+  ppWorker=new Worker(PP_BASE+"pp-worker.js");ppWorker.onmessage=e=>{const m=e.data,w=ppWait[m.id];if(!w)return;if(m.prog){w.prog&&w.prog(m.prog);return}delete ppWait[m.id];m.error?w.no(new Error(m.error)):w.ok(m)};
+  ppWorker.onerror=ev=>{for(const k in ppWait){ppWait[k].no(new Error("worker: "+(ev.message||"error")));delete ppWait[k]}try{ppWorker.terminate()}catch(_){}ppWorker=false};
+ }catch(e){ppWorker=false}return ppWorker||null}
+function ppCall(msg,transfer,prog){return new Promise((ok,no)=>{const w=getPPWorker();if(!w)return no(new Error("sin worker"));const id=++ppSeq;ppWait[id]={ok,no,prog};w.postMessage({...msg,id},transfer||[])})}
+const cmConf=c=>Math.max(0,Math.min(100,(c-.5)*200));
+function passFrom(rows,lines,rot){const words=[],ls=[];rows.forEach(r=>{const ws=r.text.split(/\s+/).filter(Boolean).map(t=>({t,c:cmConf(r.conf)}));ls.push({words:ws});ws.forEach(w=>words.push({text:w.t,confidence:w.c}))});
+ return {text:rows.map(r=>r.text).join("\n"),words,lines:ls,pp:true,rot:rot||0,rows:rows.map(r=>({text:r.text,conf:r.conf})),boxes:lines.map(l=>({text:l.text,conf:l.conf,cx:l.cx,cy:l.cy,l:l.l,w:l.w,th:l.th}))}}
+async function ppPass(im,say,long){
+ if(getPPWorker()){try{const bm=await createImageBitmap(im);const r=await ppCall({long:long||1920,bitmap:bm},[bm],say);return passFrom(r.rows,r.lines,r.rot)}catch(e){if(!/sin worker|worker:/i.test(String(e.message)))throw e;ppWorker=false}}
+ if(!window.PP)await loadScript(PP_BASE+"pp.js");
+ const lines=await PP.run(im,{long:long||1920,prog:t=>say(t)});const rows=PP.rows(lines);return passFrom(rows.map(r=>({text:r.text,conf:r.conf})),lines,lines.rot)}
 const PP_BASE=new URL("ocr/",location.href).href;
 function ppPrefetch(){if(location.protocol==="file:"||!navigator.onLine||!("caches" in window))return;
- ["ort.min.js","ort-wasm-simd-threaded.mjs","ort-wasm-simd-threaded.wasm","det.onnx","rec.onnx","keys.txt","pp.js"].reduce((p,f)=>p.then(()=>fetch(PP_BASE+f).then(r=>r.arrayBuffer()).catch(()=>{})),Promise.resolve())}
+ ["ort.min.js","pp-worker.js","ort-wasm-simd-threaded.mjs","ort-wasm-simd-threaded.wasm","det.onnx","rec.onnx","keys.txt","pp.js"].reduce((p,f)=>p.then(()=>fetch(PP_BASE+f).then(r=>r.arrayBuffer()).catch(()=>{})),Promise.resolve())}
 setTimeout(ppPrefetch,6000);
 async function runOCR_(blob,idx,region){const m=$("ocrMsg");const plate=idx===3;let stage="iniciando";const t0=Date.now();const emsg=e=>String((e&&(e.message||e.stack))||e).slice(0,300);const say=t=>m.innerHTML='<div class="msg">🔎 '+t+'</div>';
- say("Preparando lectura… (la primera vez carga el motor OCR)");
+ say(plate?"Leyendo placa… (la primera vez carga el motor; puedes seguir tomando fotos)":"Leyendo foto 1…");
  try{stage="preparando la imagen";let im=await decodeSmall(blob,plate&&region?4800:4000);
   if(plate&&region){const sx=Math.round(region.x0*im.width),sy=Math.round(region.y0*im.height),sw=Math.max(16,Math.round((region.x1-region.x0)*im.width)),sh=Math.max(16,Math.round((region.y1-region.y0)*im.height));const cc=document.createElement("canvas");cc.width=sw;cc.height=sh;cc.getContext("2d").drawImage(im,sx,sy,sw,sh,0,0,sw,sh);im=cc}
   const passes=[],errs=[];let step=0,pp=null;
@@ -528,6 +540,7 @@ $("scanClose").onclick=stopScan;
 const fields=["activo","tipo","marca","modelo","serie","usuario","ubic","estado","obs"];
 fields.forEach(k=>$("f_"+k).addEventListener("input",ev=>{ev.target.dataset.src="user"}));
 $("f_eq").addEventListener("change",()=>{if(compOf)return;const k=$("f_eq").value.split(" — ")[0].trim().toUpperCase();if(EQMAP[k])selectEq(k,false);else if(!k)selectEq("",false)});
+$("detTag").onclick=()=>{if(!photos[0]){$("ocrMsg").innerHTML='<div class="msg err">Primero toma la foto 1.</div>';return}runOCR(photos[0].blob,0)};
 async function selectEq(tag,auto){curTag=tag;const e=EQMAP[tag];
  if(!e){$("eqInfo").innerHTML="";$("f_eq").value="";renderPhotos();return}
  $("f_eq").value=e.t+" — "+e.n;
@@ -583,7 +596,7 @@ $("saveBtn").onclick=async()=>{const m=$("saveMsg");const miss=[];
  photos.forEach((p,i)=>{if(!p)miss.push(SLOTS[i])});
  if(miss.length){m.innerHTML=`<div class="msg err">Faltan fotos obligatorias: ${miss.join("; ")}</div>`;return}
  if(!curTag&&!$("f_activo").value.trim()&&!$("f_serie").value.trim()){m.innerHTML='<div class="msg err">Elige un equipo del listado o indica código de activo / serie.</div>';return}
- const E=compOf?{}:(EQMAP[curTag]||{});const o={thumb:photos[0]&&photos[0].thumb||null,ocr:rawText,tec:getTec(),fecha:new Date().toISOString(),tag:curTag,nombre:E.n||"",sede:E.sede||"",ut:E.ut||"",fotos:[...photos,...extras].filter(Boolean).map(p=>p.blob),tagOficial:curOfi};
+ await Promise.all([...photos,...extras].map(p=>p&&p.tp));const E=compOf?{}:(EQMAP[curTag]||{});const o={thumb:photos[0]&&photos[0].thumb||null,ocr:rawText,tec:getTec(),fecha:new Date().toISOString(),tag:curTag,nombre:E.n||"",sede:E.sede||"",ut:E.ut||"",fotos:[...photos,...extras].filter(Boolean).map(p=>p.blob),tagOficial:curOfi};
  if(compOf){o.padre=compOf.tag;o.sede=compOf.sede||"";o.ut=compOf.ut||"";o.nombre=((compOf.nombre||compOf.tag)+" › "+($("f_tipo").value.trim()||"Componente")).slice(0,120)}
  fields.forEach(k=>o[k]=$("f_"+k).value.trim());if(editingId)o.id=editingId;
  await put(o);m.innerHTML='<div class="msg ok">✔ Equipo guardado.</div>';clearForm(false);refresh();eqProgress()};
