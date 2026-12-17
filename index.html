@@ -30,13 +30,13 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 #errBar{display:none;background:#c0392b;color:#fff;padding:10px;font-size:14px;position:sticky;top:0;z-index:20}
 #boot{background:#fff3cd;color:#664d03;padding:14px;font-size:15px}
 @media(max-width:600px){header{padding:8px 10px}header h1{font-size:16px;flex:none;width:100%}nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#0b5cab;padding:6px;z-index:8;gap:4px}nav button{flex:1;margin:0;padding:12px 4px;font-size:14px}main{padding:10px 10px 90px}.photos{grid-template-columns:repeat(2,1fr)}.slot{min-height:130px}.slot img{height:130px}.btn{font-size:16px}}
-.hide{display:none!important}#camModal:not(.hide){display:flex!important}
+.hide{display:none!important}#camModal:not(.hide),#cropModal:not(.hide){display:flex!important}
 </style></head><body>
 <div id="errBar"></div>
 <noscript><div style="background:#fff3cd;padding:14px">Este visor no ejecuta JavaScript. Abre la aplicación con Chrome o Safari.</div></noscript>
 <div id="boot">⏳ Cargando… Si este mensaje no desaparece, el visor donde abriste el archivo (WhatsApp, correo, Archivos, vista previa) no ejecuta la aplicación. Ábrela desde el enlace HTTPS o con Chrome / Safari.</div>
 <script>window.addEventListener("error",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+(e.message||e)+" — toma captura y envíala para corregirlo."}});window.addEventListener("unhandledrejection",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+((e.reason&&e.reason.message)||e.reason)}});</script>
-<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v6</small></h1>
+<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v7</small></h1>
 <nav><button id="nForm" class="on">Nuevo</button><button id="nList">Registros (<span id="cnt">0</span>)</button><button id="nExp">Exportar</button></nav></header>
 <main>
 <section id="vForm">
@@ -57,6 +57,7 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 <b>Datos técnicos de la placa</b> <small>(se agregan solos al leer la foto de la placa; revísalos, edítalos o bórralos)</small>
 <div id="tec"></div>
 <button class="btn sec sm" type="button" id="tecAdd" style="margin-top:8px">➕ Agregar dato</button>
+<button class="btn sec sm" type="button" id="reRead" style="margin-top:8px">🔍 Recortar y leer la placa</button>
 <div id="rawBox" style="margin-top:10px"></div>
 </div>
 <div class="card">
@@ -88,6 +89,7 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 </main>
 <input type="file" id="cam" accept="image/*" capture="environment" class="hide">
 <input type="file" id="gal" accept="image/*" class="hide">
+<div id="cropModal" class="hide" style="position:fixed;inset:0;background:#111;z-index:10;color:#fff;text-align:center;display:flex;flex-direction:column"><div id="cropInfo" style="padding:8px;font-size:14px"></div><div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:center"><canvas id="cropCv" style="touch-action:none;max-width:100%"></canvas></div><div style="padding:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn sec" id="cropCancel">Cancelar</button><button class="btn sec" id="cropWhole">Leer toda la foto</button><button class="btn" id="cropGo">🔍 Leer zona</button></div></div>
 <div id="camModal" class="hide" style="position:fixed;inset:0;background:#000;z-index:9;color:#fff;text-align:center;display:flex;flex-direction:column"><div id="camLbl" style="padding:8px;font-weight:600"></div><video id="cvid" playsinline muted style="flex:1;min-height:0;width:100%;object-fit:contain"></video><div style="padding:12px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn sec" id="camGal">🖼 Galería</button><button class="btn" id="camShot" style="font-size:18px;padding:14px 26px">📸 Capturar</button><button class="btn sec" id="camClose">Listo</button></div><div id="camCnt" style="padding-bottom:10px;font-size:13px"></div></div>
 <div id="scanModal" class="hide" style="position:fixed;inset:0;background:#000d;z-index:9;padding:14px;color:#fff;text-align:center"><video id="vid" playsinline style="max-width:100%;max-height:70vh"></video><p id="scanTxt">Apunta al código…</p><button class="btn" id="scanClose">Cerrar</button></div>
 
@@ -139,7 +141,7 @@ $("camClose").onclick=closeCam;
 $("camGal").onclick=()=>{$("gal").click()};
 async function addPhoto(blob){blob=await fixType(blob);const p=await mkPhoto(blob);const {i,extra}=camTarget;
  if(extra)extras[i]=p;else photos[i]=p;renderPhotos();
- if(!extra&&(i===0||i===3))runOCR(blob,i);
+ if(!extra&&i===0)runOCR(blob,0);if(!extra&&i===3)openCrop(blob);
  camTarget=nextTarget();if(!$("camModal").classList.contains("hide"))camLabel()}
 $("camShot").onclick=async()=>{if(!cstream)return;let blob=null;
  try{if(window.ImageCapture)blob=await new ImageCapture(track).takePhoto()}catch(e){}
@@ -189,6 +191,7 @@ const VALID=[ // [clave, validador, es-código(no numérico), exige-unidad]
  [/^(GPM)$/,v=>_inr(v,0.1,1000000)],
  [/^(FLOW|CAUDAL|HEAD|TDH)$/,v=>_inr(v,0.1,1000000),false,true],
  [/^(REFRIG.*)$/,v=>/^R-?\d{2,3}[A-Z]?$/i.test(v.trim()),true],
+ [/^(NORMA|STANDARD|STD)$/,v=>/^(NTC|IEC|IEEE|ANSI|NEMA|ICONTEC|UL|DIN|NTE|IRAM|VDE|CSA)\b[\s\-]*[\w.\-]*$/i.test(v.trim()),true],
  [/^(CHARGE)$/,v=>_inr(v,0.1,5000),false,true],
  [/^(IMPEDANCE)$/,v=>_inr(v,0.5,30),false,true],
  [/^(VECTOR GROUP|GRUPO DE CONEXI[OÓ]N)$/,v=>/^[DYZ]{1,2}n?\d{1,2}$/i.test(v.trim()),true]];
@@ -211,7 +214,7 @@ function extractTec(txt){const out=[];const seen=new Set();
  for(const line of lines){const ms=labMatches(line);if(!ms.length)continue;
   const segs=[];let pos=0;for(const m of ms){segs.push(line.slice(pos,m.index));pos=m.index+m[1].length}segs.push(line.slice(pos));
   const consumed=new Array(segs.length).fill(false);let pend=null;const flush=()=>{if(pend){push(pend.key,pend.v);pend=null}};
-  for(let k=0;k<ms.length;k++){const label=ms[k][1].trim();if(STOPRE.test(label)){flush();continue}
+  for(let k=0;k<ms.length;k++){const label=ms[k][1].trim();if(label.length===1&&label!==label.toUpperCase())continue;if(STOPRE.test(label)){flush();continue}
    const U=!!UNITNAME[label.toUpperCase().replace(/[^A-Z\/0-9\-]/g,"")];const segB=segs[k],segA=segs[k+1].replace(/^[\s:=.\-–]+/,"");
    if(U){const nb=segB.match(NE);
     if(!consumed[k]&&nb){flush();push(label,nb[1]);consumed[k]=true;continue}
@@ -223,13 +226,36 @@ function extractTec(txt){const out=[];const seen=new Set();
  return out.slice(0,40)}
 let lastIn=null;document.addEventListener("focusin",e=>{if(e.target.matches("#vForm input")&&e.target.id!=="f_eq")lastIn=e.target});
 let rawText="";
-function showRaw(t){rawText=t;const box=$("rawBox");if(!t){box.innerHTML="";return}
- box.innerHTML='<details open><summary><b>Texto leído de la placa</b> <small>(toca una palabra para pasarla al último campo en el que escribiste; ➕ agrega la línea completa como dato)</small></summary><div id="rawLines"></div></details>';
- const el=$("rawLines");t.split(/\n/).filter(l=>l.trim()).forEach(l=>{const d=document.createElement("div");d.style.cssText="font-size:13px;padding:3px 0;border-bottom:1px solid #eef0f3";
+function showRaw(t,full){rawText=t;const box=$("rawBox");if(!t&&!full){box.innerHTML="";return}
+ box.innerHTML='<details open><summary><b>Texto leído de la placa</b> <small>(solo lo legible; toca una palabra para pasarla al último campo en el que escribiste; ➕ agrega la línea como dato)</small></summary><div id="rawLines"></div></details>'+(full&&full!==t?'<details style="margin-top:6px"><summary><small>Ver todo el texto sin filtrar (incluye ruido)</small></summary><pre style="white-space:pre-wrap;font-size:11px;color:#667">'+full.replace(/</g,"&lt;")+'</pre></details>':"");
+ const el=$("rawLines");if(!t){el.innerHTML="<small>No se obtuvo texto legible. Prueba con «Recortar y leer la placa» encuadrando solo la placa.</small>";return}
+ t.split(/\n/).filter(l=>l.trim()).forEach(l=>{const d=document.createElement("div");d.style.cssText="font-size:13px;padding:3px 0;border-bottom:1px solid #eef0f3";
   const add=document.createElement("button");add.textContent="➕";add.type="button";add.className="btn sec sm";add.style.marginRight="6px";
   add.onclick=()=>{const m=l.match(/^(.{2,28}?)\s*[:=]\s*(.+)$/);if(m)tecRow(m[1].trim(),m[2].trim());else tecRow("",l.trim())};d.appendChild(add);
   l.split(/\s+/).forEach(w=>{const sp=document.createElement("span");sp.className="chip";sp.style.margin="0 3px 3px 0";sp.style.display="inline-block";sp.textContent=w;
    sp.onclick=()=>{if(lastIn){lastIn.value=(lastIn.closest("#tec")&&lastIn.value?lastIn.value+" ":"")+w;lastIn.dataset.src="user";lastIn.focus()}else tecRow("",w)};d.appendChild(sp)});el.appendChild(d)})}
+/* ---------- recorte de la placa ---------- */
+let cropBlob=null,cropRect=null,cropCv=null,cropDrag=null;
+async function openCrop(blob){cropBlob=blob;$("cropModal").classList.remove("hide");$("cropInfo").textContent="Cargando foto…";
+ try{closeCam&&0;const c=await decodeSmall(blob,1400);cropCv=c;const cv=$("cropCv");const k=Math.min((window.innerWidth-12)/c.width,(window.innerHeight-170)/c.height,1.5);cv.width=Math.round(c.width*k);cv.height=Math.round(c.height*k);
+  cropRect={x0:.06,y0:.06,x1:.94,y1:.94};drawCrop();$("cropInfo").textContent="Arrastra las esquinas para encuadrar SOLO la placa (más ajustado = mejor lectura)."}
+ catch(e){$("cropInfo").textContent="No se pudo mostrar la foto: "+e.message+". Puedes leer la foto completa."}}
+function drawCrop(){const cv=$("cropCv"),x=cv.getContext("2d"),W=cv.width,H=cv.height;x.clearRect(0,0,W,H);x.drawImage(cropCv,0,0,W,H);const r=cropRect,X0=r.x0*W,Y0=r.y0*H,X1=r.x1*W,Y1=r.y1*H;
+ x.fillStyle="rgba(0,0,0,.6)";x.fillRect(0,0,W,Y0);x.fillRect(0,Y1,W,H-Y1);x.fillRect(0,Y0,X0,Y1-Y0);x.fillRect(X1,Y0,W-X1,Y1-Y0);
+ x.strokeStyle="#00e676";x.lineWidth=3;x.strokeRect(X0,Y0,X1-X0,Y1-Y0);x.fillStyle="#00e676";for(const [a,b] of [[X0,Y0],[X1,Y0],[X0,Y1],[X1,Y1]])x.fillRect(a-14,b-14,28,28)}
+(function(){const cv=$("cropCv");const pos=e=>{const b=cv.getBoundingClientRect();return{x:(e.clientX-b.left)/b.width,y:(e.clientY-b.top)/b.height}};
+ cv.addEventListener("pointerdown",e=>{if(!cropRect)return;cv.setPointerCapture(e.pointerId);const p=pos(e),r=cropRect,b=cv.getBoundingClientRect(),tx=40/b.width,ty=40/b.height;
+  const cx=Math.abs(p.x-r.x0)<tx?"x0":Math.abs(p.x-r.x1)<tx?"x1":null,cy=Math.abs(p.y-r.y0)<ty?"y0":Math.abs(p.y-r.y1)<ty?"y1":null;
+  if(cx&&cy)cropDrag={t:"corner",cx,cy};else if(p.x>r.x0&&p.x<r.x1&&p.y>r.y0&&p.y<r.y1)cropDrag={t:"move",p,r:{...r}};else cropDrag=null});
+ cv.addEventListener("pointermove",e=>{if(!cropDrag)return;const p=pos(e),r=cropRect,cl=v=>Math.max(0,Math.min(1,v));
+  if(cropDrag.t==="corner"){r[cropDrag.cx]=cl(p.x);r[cropDrag.cy]=cl(p.y)}else{const o=cropDrag.r,dx=p.x-cropDrag.p.x,dy=p.y-cropDrag.p.y,w=o.x1-o.x0,h=o.y1-o.y0;const nx=Math.max(0,Math.min(1-w,o.x0+dx)),ny=Math.max(0,Math.min(1-h,o.y0+dy));r.x0=nx;r.x1=nx+w;r.y0=ny;r.y1=ny+h}
+  if(r.x0>r.x1-.05&&cropDrag.t==="corner"){if(cropDrag.cx==="x0")r.x0=r.x1-.05;else r.x1=r.x0+.05}if(r.y0>r.y1-.05&&cropDrag.t==="corner"){if(cropDrag.cy==="y0")r.y0=r.y1-.05;else r.y1=r.y0+.05}drawCrop()});
+ cv.addEventListener("pointerup",()=>{cropDrag=null})})();
+function closeCrop(){$("cropModal").classList.add("hide")}
+$("cropCancel").onclick=closeCrop;
+$("cropGo").onclick=()=>{const r={...cropRect};closeCrop();runOCR(cropBlob,3,r)};
+$("cropWhole").onclick=()=>{closeCrop();runOCR(cropBlob,3,null)};
+$("reRead").onclick=()=>{if(photos[3])openCrop(photos[3].blob);else $("ocrMsg").innerHTML='<div class="msg err">Primero toma o sube la foto 4 (la placa).</div>'};
 /* ---------- OCR (Tesseract.js, requiere internet la 1ª vez) ---------- */
 const TESS_LOCAL=new URL("tess/",location.href).href;let tessLocal=false;
 async function loadTess(){if(window.Tesseract)return;
@@ -268,13 +294,23 @@ function prep(im,long=2000,rot=0,mode="gray"){const k=long/Math.max(im.width,im.
  let lo=0,hi=255,acc=0;for(let v=0;v<256;v++){acc+=hist[v];if(acc>n*.02){lo=v;break}}acc=0;for(let v=255;v>=0;v--){acc+=hist[v];if(acc>n*.02){hi=v;break}}
  const sc=255/Math.max(1,hi-lo);let out=new Uint8Array(n);for(let i=0;i<n;i++)out[i]=Math.max(0,Math.min(255,(g[i]-lo)*sc));
  const W=c.width,H=c.height;
+ if(mode==="flat"){const gray=out,I=new Float64Array((W+1)*(H+1));for(let y=0;y<H;y++){let r=0;for(let xx=0;xx<W;xx++){r+=gray[y*W+xx];I[(y+1)*(W+1)+xx+1]=I[y*(W+1)+xx+1]+r}}
+  const R=Math.max(20,Math.round(W/18));out=new Uint8Array(n);
+  for(let y=0;y<H;y++){const y0=Math.max(0,y-R),y1=Math.min(H,y+R+1);for(let xx=0;xx<W;xx++){const x0=Math.max(0,xx-R),x1=Math.min(W,xx+R+1);const sm=I[y1*(W+1)+x1]-I[y0*(W+1)+x1]-I[y1*(W+1)+x0]+I[y0*(W+1)+x0];const mn=sm/((x1-x0)*(y1-y0));const v=200+(gray[y*W+xx]-mn)*2.4;out[y*W+xx]=v<0?0:v>255?255:v}}}
  if(mode==="bin"){const gray=out,I=new Float64Array((W+1)*(H+1));for(let y=0;y<H;y++){let r=0;for(let xx=0;xx<W;xx++){r+=gray[y*W+xx];I[(y+1)*(W+1)+xx+1]=I[y*(W+1)+xx+1]+r}}
   const R=Math.max(15,Math.round(W/60));out=new Uint8Array(n);
   for(let y=0;y<H;y++){const y0=Math.max(0,y-R),y1=Math.min(H,y+R+1);for(let xx=0;xx<W;xx++){const x0=Math.max(0,xx-R),x1=Math.min(W,xx+R+1);const s=I[y1*(W+1)+x1]-I[y0*(W+1)+x1]-I[y1*(W+1)+x0]+I[y0*(W+1)+x0];const m=s/((x1-x0)*(y1-y0));out[y*W+xx]=gray[y*W+xx]<m-12?0:255}}}
  const o=document.createElement("canvas");o.width=W;o.height=H;const ox=o.getContext("2d"),od=ox.createImageData(W,H);for(let i=0;i<n;i++){od.data[4*i]=od.data[4*i+1]=od.data[4*i+2]=out[i];od.data[4*i+3]=255}ox.putImageData(od,0,0);return new Promise(r=>o.toBlob(r,"image/png"))}
 const wordsOf=t=>(t.match(/[A-Za-z0-9]{3,}/g)||[]).length;
 function mergeLines(texts){const seen=new Set(),out=[];for(const t of texts)for(const l of t.split(/\n/)){const L=l.trim();if(L.length<2)continue;const key=L.toLowerCase().replace(/[^a-z0-9]/g,"");if(key.length<2||seen.has(key))continue;seen.add(key);out.push(L)}return out.join("\n")}
-let ocrChain=Promise.resolve();function runOCR(b,i){ocrChain=ocrChain.then(()=>runOCR_(b,i)).catch(()=>{});return ocrChain}
+let ocrChain=Promise.resolve();function runOCR(b,i,region){ocrChain=ocrChain.then(()=>runOCR_(b,i,region)).catch(()=>{});return ocrChain}
+// líneas con sentido: solo palabras con buena confianza; el resto se esconde
+function goodLines(passes){const seen=new Set(),out=[];for(const ps of passes)for(const l of ps.lines||[]){const hasNum=l.words.some(w=>w.c>=68&&/\d/.test(w.t));
+  const ws=l.words.filter(w=>{const a=w.t.replace(/[^A-Za-z0-9@ÁÉÍÓÚÑáéíóúñ]/g,"");return w.c>=68&&a.length>=(hasNum?1:2)});if(!ws.length)continue;
+  const txt=ws.map(w=>w.t).join(" ");if(!/[A-Za-z0-9ÁÉÍÓÚÑáéíóúñ]{3,}/.test(txt)&&!/\d/.test(txt))continue;const key=txt.toLowerCase().replace(/[^a-z0-9]/g,"");if(key.length<4||seen.has(key))continue;seen.add(key);out.push([txt,key])}return out.filter(([t,k],i)=>!out.some(([t2,k2],j)=>j!==i&&k2.length>k.length&&k2.includes(k))).map(x=>x[0]).join("\n")}
+const EQW=/^(TRANSFORMADOR|MOTOR|BOMBA|COMPRESOR|GENERADOR|CHILLER|VENTILADOR|TABLERO|INTERRUPTOR|REGULADOR|CALDERA|ARRANCADOR|VARIADOR|UPS|PLANTA|ENFRIADOR|ELECTROBOMBA|MOTOBOMBA|MOTORREDUCTOR|REDUCTOR)\b/i;
+function describeFromGood(g){for(const l of g.split(/\n/)){const t=l.replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ0-9 \-\/]/g,"").trim();if(EQW.test(t)&&t.split(/\s+/).length<=7&&t.length<=60)return t.toUpperCase()}return ""}
+function describeEquip(passes){for(const ps of passes)for(const l of ps.lines||[]){const ws=l.words;if(ws.length<1||ws.length>7)continue;const txt=ws.map(w=>w.t).join(" ").replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ0-9 \-\/]/g,"").trim();if(EQW.test(txt)&&ws.every(w=>w.c>=70)&&txt.length<=60)return txt.toUpperCase()}return ""}
 let ocrWorker=null,ocrProg=null;
 async function getWorker(){if(ocrWorker)return ocrWorker;const logger=m=>{if(ocrProg&&m.status==="recognizing text")ocrProg(m.progress)};
  try{ocrWorker=await Tesseract.createWorker("eng",1,tessLocal?{workerPath:TESS_LOCAL+"worker.min.js",corePath:TESS_LOCAL,langPath:TESS_LOCAL,gzip:true,logger}:{logger})}
@@ -287,21 +323,28 @@ function collectTec(passes){const nw=x=>String(x).toLowerCase().replace(/[^a-z0-
    const cf=t=>{if(cm.has(t))return cm.get(t);if(t.length<2)return null;let b=null;for(const [w,c] of cm)if(w.includes(t))b=b==null?c:Math.max(b,c);return b};
    const kn=str=>str.split(/\s+/).map(nw).filter(Boolean).map(cf).filter(c=>c!=null);let known=kn(v);if(!known.length)known=kn(k);const mc=known.length?Math.min(...known):null;
    const e=cons.get(id)||{k,v,n:0,mc:-1};e.n++;if(mc!=null)e.mc=Math.max(e.mc,mc);cons.set(id,e)}}
- const fin=[];let dr=0;for(const e of cons.values()){if(e.mc>=65||(e.n>=2&&(e.mc<0||e.mc>=45)))fin.push([e.k,e.v]);else dr++}collectTec.dropped=dr;return fin}
-async function runOCR_(blob,idx){const m=$("ocrMsg");const plate=idx===3;let stage="iniciando";const t0=Date.now();const emsg=e=>String((e&&(e.message||e.stack))||e).slice(0,300);const say=t=>m.innerHTML='<div class="msg">🔎 '+t+'</div>';
+ let fin=[];let dr=0;for(const e of cons.values()){if(e.mc>=65||(e.n>=2&&(e.mc<0||e.mc>=45)))fin.push([e.k,e.v]);else dr++}collectTec.dropped=dr;
+ const canon=k=>{const K=k.toUpperCase();return /^(HZ|FREC|FREQ)/.test(K)?"f":/^(V|VOLT|TENSI)/.test(K)?"v":/^(A|AMP|CORR|CURR)/.test(K)?"i":/^(KW|HP|CV|KVA|POT|POWER)/.test(K)?"p":/^(KG|LB|PESO|WEIGHT)/.test(K)?"w":/^(RPM|SPEED|VELOC)/.test(K)?"n":null};
+ const num=v=>(v.match(/\d+(?:[.,]\d+)?/)||[""])[0];
+ return fin.filter(([k,v],i)=>{const c=canon(k);if(!c||k.length>3)return true;return !fin.some(([k2,v2],j)=>j!==i&&k2.length>3&&canon(k2)===c&&num(v2)===num(v))})}
+async function runOCR_(blob,idx,region){const m=$("ocrMsg");const plate=idx===3;let stage="iniciando";const t0=Date.now();const emsg=e=>String((e&&(e.message||e.stack))||e).slice(0,300);const say=t=>m.innerHTML='<div class="msg">🔎 '+t+'</div>';
  say("Preparando lectura… (la primera vez carga el motor OCR)");stage="cargando el motor (tesseract.min.js)";
  try{await loadTess();stage="iniciando el motor OCR ("+(tessLocal?"archivos locales":"CDN")+")";const worker=await getWorker();
-  stage="preparando la imagen";const im=await decodeSmall(blob,2600);const passes=[],errs=[];let step=0;
+  stage="preparando la imagen";let im=await decodeSmall(blob,plate&&region?4800:2600);
+  if(plate&&region){const sx=Math.round(region.x0*im.width),sy=Math.round(region.y0*im.height),sw=Math.max(16,Math.round((region.x1-region.x0)*im.width)),sh=Math.max(16,Math.round((region.y1-region.y0)*im.height));const cc=document.createElement("canvas");cc.width=sw;cc.height=sh;cc.getContext("2d").drawImage(im,sx,sy,sw,sh,0,0,sw,sh);im=cc}const passes=[],errs=[];let step=0;
   const run=async(img,psm,label)=>{step++;stage="leyendo la imagen, "+label;const base=`${label} (paso ${step})`;say(base+"…");ocrProg=p=>say(base+" "+Math.round(p*100)+"%");
-   try{await worker.setParameters({tessedit_pageseg_mode:String(psm),preserve_interword_spaces:"1"});const r=await worker.recognize(img);passes.push({text:r.data.text,words:r.data.words||[]})}catch(e){errs.push(label+": "+emsg(e));throw e}finally{ocrProg=null}};
+   try{await worker.setParameters({tessedit_pageseg_mode:String(psm),preserve_interword_spaces:"1"});const r=await worker.recognize(img);passes.push({text:r.data.text,words:r.data.words||[],lines:(r.data.lines||[]).map(l=>({words:(l.words||[]).map(w=>({t:w.text,c:w.confidence}))}))})}catch(e){errs.push(label+": "+emsg(e));throw e}finally{ocrProg=null}};
   const img=async(long,rot,mode)=>{try{return await prep(im,long,rot,mode)}catch(e){errs.push("imagen: "+emsg(e));return blob}};
   if(!plate){await run(await img(2000,0,"gray"),6,"Foto 1");const t=passes[0].text;const found=detectTag(t);if(found&&!curTag)selectEq(found,true);else m.innerHTML=curTag?"":'<div class="msg ok">Foto 1 leída. No se detectó un TAG: elige el equipo en la lista.</div>';return}
-  await run(await img(2000,0,"gray"),6,"Placa");let fin=collectTec(passes);
-  if(fin.length<6||collectTec.dropped>0){await run(await img(2600,0,"bin"),11,"Placa, segunda pasada");fin=collectTec(passes)}
-  if(fin.length<3&&wordsOf(mergeLines(passes.map(p=>p.text)))<15){for(const rot of [90,270]){await run(await img(2000,rot,"gray"),6,"Girando "+rot+"°");fin=collectTec(passes);if(fin.length>=3)break}}
+  const L1=region?2800:2000;
+  await run(await img(L1,0,"flat"),6,"Placa");let fin=collectTec(passes);
+  if(fin.length<6||collectTec.dropped>0){await run(await img(region?3000:2600,0,"bin"),11,"Placa, segunda pasada");fin=collectTec(passes)}
+  if(fin.length<3){await run(await img(L1,0,"gray"),6,"Placa, tercera pasada");fin=collectTec(passes)}
+  if(fin.length<3&&wordsOf(mergeLines(passes.map(p=>p.text)))<15){for(const rot of [90,270]){await run(await img(L1,rot,"flat"),6,"Girando "+rot+"°");fin=collectTec(passes);if(fin.length>=3)break}}
   const all_=mergeLines(passes.map(p=>p.text));
   const found=detectTag(all_);if(found&&!curTag)selectEq(found,true);
-  parsePlate(all_);const n=mergeTec(fin);const secs=Math.round((Date.now()-t0)/1000);
+  const good=goodLines(passes);const desc=describeFromGood(good)||describeEquip(passes);if(desc)fin.unshift(["Descripción",desc]);
+  parsePlate(good||all_);showRaw(good,all_);const n=mergeTec(fin);if(desc){const f0=$("f_tipo");if(!f0.value||f0.dataset.src==="list"){f0.value=desc;f0.dataset.src="ocr"}}const secs=Math.round((Date.now()-t0)/1000);
   $("ocrMsg").insertAdjacentHTML("afterbegin",n?`<div class="msg ok">⚙ ${n} datos técnicos relevantes agregados (${secs} s). Lo demás quedó solo en el texto leído, abajo.</div>`:`<div class="msg">No se detectaron datos técnicos fiables (${secs} s). Revisa el texto leído abajo y toca lo que quieras agregar.</div>`)}
  catch(e){if(ocrWorker){try{await ocrWorker.terminate()}catch(_){}ocrWorker=null}m.innerHTML='<div class="msg err"><b>No se pudo leer la foto.</b> Paso: '+stage+'.<br>Detalle: '+emsg(e).replace(/</g,"&lt;")+'<br>Escribe o elige los datos manualmente; la foto queda guardada igual. Envíame una captura de este mensaje para corregirlo.</div>'}}
 function detectTag(txt){const t=txt.toUpperCase().replace(/[‐‑–—_ ]/g,"-").replace(/-+/g,"-");const m=t.match(/[A-Z]{2,5}-?\d{3,4}/g)||[];
@@ -311,15 +354,19 @@ function parsePlate(txt){const lines=txt.split(/\n/).map(s=>s.trim()).filter(Boo
  for(const b of BRANDS)if(new RegExp("\\b"+b+"\\b","i").test(txt)){marca=b==="Hewlett"?"HP":b;break}
  const clean=s=>s.replace(/^[\s:#.\-]+|[\s]+$/g,"");
  lines.forEach(l=>{let m;
+  if(m=l.match(/(?:marca|fabricante|fabricado\s+por|manufacturer|brand)\s*[:#.\-]?\s*([A-Za-z][A-Za-z0-9&.\- ]{2,24})/i)){const v=clean(m[1]).split(/\s{2,}|\s(?:modelo|serie|tipo|model)\b/i)[0].trim();if(v&&!marca)marca=v}
+  if(m=l.match(/(?:n[°º.o]*\s*(?:de\s*)?serie|serie\s*(?:n[°º.o]*|no\.?|#)?)\s*[:#.\-]?\s*([A-Z0-9][A-Z0-9\-]{3,})/i))sug.serie.push(clean(m[1]));
+  if(m=l.match(/(?:modelo|referencia|tipo)\s*[:#.\-]?\s*([A-Z0-9][A-Z0-9\-\/._]{1,24})(?![A-Z0-9])/i))sug.modelo.push(clean(m[1]));
   if(m=l.match(/(?:s\/?n|serial(?:\s*(?:no|number|num))?|service\s*tag|ser\.?\s*no)\s*[:#.\-]?\s*([A-Z0-9\-]{5,})/i))sug.serie.push(clean(m[1]));
   if(m=l.match(/(?:model(?:o)?|mod\.?|m\/n|type|p\/n|product)\s*(?:name|no|number)?\s*[:#.\-]?\s*([A-Z0-9][A-Z0-9\-\/._]{2,24})(?![A-Z0-9])/i))sug.modelo.push(clean(m[1]))});
+const mail=txt.match(/[\w.\-]+@([\w\-]+)\.[\w.]+/);const mailBrand=mail?mail[1].charAt(0).toUpperCase()+mail[1].slice(1).toLowerCase():"";
  const toks=(txt.match(/\b[A-Z0-9]{8,20}\b/g)||[]).filter(t=>/\d/.test(t)&&/[A-Z]/.test(t));
  const loose=[];toks.forEach(t=>{if(!sug.serie.includes(t))loose.push(t)});
  const f=(id,v)=>{const el=$(id);if(v&&(!el.value||el.dataset.src==="list")){el.value=v;el.dataset.src="ocr"}};
  f("f_marca",marca);f("f_serie",sug.serie[0]);f("f_modelo",sug.modelo[0]);
  const c=$("sug");c.innerHTML="";const add=(tag,id,v)=>{const s=document.createElement("span");s.className="chip";s.textContent=tag+": "+v;s.onclick=()=>$(id).value=v;c.appendChild(s)};
- sug.serie.concat(loose).slice(0,6).forEach(v=>add("Serie","f_serie",v));[...new Set(sug.modelo)].slice(0,4).forEach(v=>add("Modelo","f_modelo",v));
- $("ocrMsg").innerHTML=`<div class="msg ok">Lectura lista. Se rellenaron los campos vacíos; <b>verifica contra la foto</b>.</div>`;showRaw(txt)}
+ if(mailBrand&&mailBrand!==marca)add("Marca","f_marca",mailBrand);sug.serie.concat(loose).slice(0,6).forEach(v=>add("Serie","f_serie",v));[...new Set(sug.modelo)].slice(0,4).forEach(v=>add("Modelo","f_modelo",v));
+ $("ocrMsg").innerHTML=`<div class="msg ok">Lectura lista. Se rellenaron los campos vacíos; <b>verifica contra la foto</b>.</div>`}
 /* ---------- escáner de código ---------- */
 let stream,scanning=false;
 $("scanBtn").onclick=async()=>{if(!("BarcodeDetector" in window)){alert("Este navegador no soporta escaneo de códigos. Usa Chrome en Android o escribe el código a mano.");return}
