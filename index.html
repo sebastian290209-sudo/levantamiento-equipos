@@ -36,7 +36,7 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 <noscript><div style="background:#fff3cd;padding:14px">Este visor no ejecuta JavaScript. Abre la aplicación con Chrome o Safari.</div></noscript>
 <div id="boot">⏳ Cargando… Si este mensaje no desaparece, el visor donde abriste el archivo (WhatsApp, correo, Archivos, vista previa) no ejecuta la aplicación. Ábrela desde el enlace HTTPS o con Chrome / Safari.</div>
 <script>window.addEventListener("error",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+(e.message||e)+" — toma captura y envíala para corregirlo."}});window.addEventListener("unhandledrejection",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+((e.reason&&e.reason.message)||e.reason)}});</script>
-<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v3</small></h1>
+<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v4</small></h1>
 <nav><button id="nForm" class="on">Nuevo</button><button id="nList">Registros (<span id="cnt">0</span>)</button><button id="nExp">Exportar</button></nav></header>
 <main>
 <section id="vForm">
@@ -137,7 +137,7 @@ async function pick(i,extra){camTarget={i,extra};$("camModal").classList.remove(
 function closeCam(){if(cstream)cstream.getTracks().forEach(t=>t.stop());cstream=null;track=null;$("camModal").classList.add("hide")}
 $("camClose").onclick=closeCam;
 $("camGal").onclick=()=>{$("gal").click()};
-async function addPhoto(blob){const p=await mkPhoto(blob);const {i,extra}=camTarget;
+async function addPhoto(blob){blob=await fixType(blob);const p=await mkPhoto(blob);const {i,extra}=camTarget;
  if(extra)extras[i]=p;else photos[i]=p;renderPhotos();
  if(!extra&&(i===0||i===3))runOCR(blob,i);
  camTarget=nextTarget();if(!$("camModal").classList.contains("hide"))camLabel()}
@@ -221,7 +221,16 @@ async function jpegInfo(blob){try{const u=new Uint8Array(await blob.slice(0,4000
 function orient(src,ori,max){const sw=src.width,sh=src.height,k=Math.min(1,max/Math.max(sw,sh));const sw2=Math.round(sw*k),sh2=Math.round(sh*k);const swap=ori>=5&&ori<=8;const c=document.createElement("canvas");c.width=swap?sh2:sw2;c.height=swap?sw2:sh2;const x=c.getContext("2d");
  const T={2:[-1,0,0,1,sw2,0],3:[-1,0,0,-1,sw2,sh2],4:[1,0,0,-1,0,sh2],5:[0,1,1,0,0,0],6:[0,1,-1,0,sh2,0],7:[0,-1,-1,0,sh2,sw2],8:[0,-1,1,0,0,sw2]}[ori];if(T)x.setTransform(...T);x.drawImage(src,0,0,sw2,sh2);return c}
 // decodifica reduciendo (sirve para fotos de 50-200 MP); devuelve un canvas listo para dibujar
-async function decodeSmall(blob,max){const info=await jpegInfo(blob);let err;
+async function sniff(blob){try{const u=new Uint8Array(await blob.slice(0,16).arrayBuffer());const t=String.fromCharCode(...u.slice(4,12));if(/^ftyp(heic|heix|hevc|heim|heis|mif1|msf1)/.test(t))return"image/heic";if(u[0]===0xFF&&u[1]===0xD8)return"image/jpeg";if(u[0]===0x89&&u[1]===0x50)return"image/png"}catch(e){}return""}
+async function fixType(blob){const t=await sniff(blob);return t&&blob.type!==t&&(!blob.type||/heic|heif/.test(t))?new Blob([blob],{type:t}):blob}
+let heifMod=null;
+async function loadHeif(){if(heifMod)return heifMod;if(typeof window.libheif!=="function"&&!(window.libheif&&window.libheif.HeifDecoder))await loadScript(new URL("tess/libheif-bundle.js",location.href).href);
+ let m=typeof window.libheif==="function"?window.libheif():window.libheif;if(m&&typeof m.then==="function")m=await m;if(!m||!m.HeifDecoder)throw new Error("decodificador HEIC no disponible");heifMod=m;return m}
+async function decodeHeic(blob,max){const lh=await loadHeif();const dec=new lh.HeifDecoder();const data=dec.decode(new Uint8Array(await blob.arrayBuffer()));if(!data||!data.length)throw new Error("archivo HEIC vacío o dañado");
+ const img=data[0],w=img.get_width(),h=img.get_height();const c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");const id=x.createImageData(w,h);
+ await new Promise((ok,no)=>img.display(id,d=>d?ok():no(new Error("falló la conversión HEIC"))));x.putImageData(id,0,0);return orient(c,1,max)}
+async function decodeSmall(blob,max){if(/heic|heif/i.test(blob.type)||await sniff(blob)==="image/heic"){try{return await decodeHeic(blob,max)}catch(e){throw new Error("no se pudo abrir la foto HEIC: "+(e&&e.message||e)+". Solución: en la cámara Samsung desactiva «Imágenes de alta eficiencia»")}}
+ const info=await jpegInfo(blob);let err;
  if(typeof createImageBitmap==="function"){
   try{if(info&&Math.max(info.w,info.h)>max){const k=max/Math.max(info.w,info.h);const bm=await createImageBitmap(blob,{imageOrientation:"none",resizeWidth:Math.max(1,Math.round(info.w*k)),resizeHeight:Math.max(1,Math.round(info.h*k)),resizeQuality:"medium"});const c=orient(bm,info.ori,max);if(bm.close)bm.close();return c}
    const bm=await createImageBitmap(blob,info?{imageOrientation:"none"}:{});const c=orient(bm,info?info.ori:1,max);if(bm.close)bm.close();return c}catch(e){err=e}}
