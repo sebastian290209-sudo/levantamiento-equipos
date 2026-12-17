@@ -36,7 +36,7 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 <noscript><div style="background:#fff3cd;padding:14px">Este visor no ejecuta JavaScript. Abre la aplicación con Chrome o Safari.</div></noscript>
 <div id="boot">⏳ Cargando… Si este mensaje no desaparece, el visor donde abriste el archivo (WhatsApp, correo, Archivos, vista previa) no ejecuta la aplicación. Ábrela desde el enlace HTTPS o con Chrome / Safari.</div>
 <script>window.addEventListener("error",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+(e.message||e)+" — toma captura y envíala para corregirlo."}});window.addEventListener("unhandledrejection",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+((e.reason&&e.reason.message)||e.reason)}});</script>
-<header><h1>📋 Levantamiento de equipos</h1>
+<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v3</small></h1>
 <nav><button id="nForm" class="on">Nuevo</button><button id="nList">Registros (<span id="cnt">0</span>)</button><button id="nExp">Exportar</button></nav></header>
 <main>
 <section id="vForm">
@@ -113,7 +113,7 @@ $("nForm").onclick=()=>show("Form");$("nList").onclick=()=>show("List");$("nExp"
 /* ---------- fotos ---------- */
 function renderPhotos(){const el=$("photos");el.innerHTML="";
  const mk=(label,p,i,extra)=>{const d=document.createElement("div");d.className="slot "+(p?"ok":"req");
-  d.innerHTML=p?`<img src="${p.url}"><div class="tag">${curTag?curTag+" · ":""}${label}</div><button class="x" type="button">×</button>`:`📷<br>${label}`;
+  d.innerHTML=p?`${p.url?`<img src="${p.url}">`:`<div style="padding:10px;font-size:12px;color:#14633a">✔ Foto guardada<br>(sin vista previa)</div>`}<div class="tag">${curTag?curTag+" · ":""}${label}</div><button class="x" type="button">×</button>`:`📷<br>${label}`;
   d.onclick=ev=>{if(ev.target.className==="x"){if(extra)extras.splice(i,1);else photos[i]=null;renderPhotos();return}pick(i,extra)};el.appendChild(d)};
  SLOTS.forEach((l,i)=>mk(l,photos[i],i,false));
  extras.forEach((p,i)=>mk("Extra "+(i+1),p,i,true));
@@ -137,7 +137,7 @@ async function pick(i,extra){camTarget={i,extra};$("camModal").classList.remove(
 function closeCam(){if(cstream)cstream.getTracks().forEach(t=>t.stop());cstream=null;track=null;$("camModal").classList.add("hide")}
 $("camClose").onclick=closeCam;
 $("camGal").onclick=()=>{$("gal").click()};
-async function addPhoto(blob){const p={blob,url:URL.createObjectURL(blob)};const {i,extra}=camTarget;
+async function addPhoto(blob){const p=await mkPhoto(blob);const {i,extra}=camTarget;
  if(extra)extras[i]=p;else photos[i]=p;renderPhotos();
  if(!extra&&(i===0||i===3))runOCR(blob,i);
  camTarget=nextTarget();if(!$("camModal").classList.contains("hide"))camLabel()}
@@ -211,7 +211,22 @@ async function loadTess(){if(window.Tesseract)return;
  if(location.protocol!=="file:"){try{await loadScript(TESS_LOCAL+"tesseract.min.js");tessLocal=true;return}catch(e){}}
  await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js")}
 function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
-function loadImg(blob){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=URL.createObjectURL(blob)})}
+function loadImg(blob){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>no(new Error("el navegador no pudo decodificar la imagen (¿formato HEIC o foto demasiado grande?)"));im.src=URL.createObjectURL(blob)})}
+async function jpegInfo(blob){try{const u=new Uint8Array(await blob.slice(0,400000).arrayBuffer());if(u[0]!==0xFF||u[1]!==0xD8)return null;let w=0,h=0,ori=1,i=2;
+ while(i<u.length-8){if(u[i]!==0xFF){i++;continue}const mk=u[i+1];if(mk===0xFF){i++;continue}const len=(u[i+2]<<8)|u[i+3];
+  if(mk===0xE1&&u[i+4]===0x45&&u[i+5]===0x78){const t=i+10,le=u[t]===0x49;const g16=o=>le?u[t+o]|(u[t+o+1]<<8):(u[t+o]<<8)|u[t+o+1];const g32=o=>le?(u[t+o]|(u[t+o+1]<<8)|(u[t+o+2]<<16)|(u[t+o+3]<<24)):((u[t+o]<<24)|(u[t+o+1]<<16)|(u[t+o+2]<<8)|u[t+o+3]);try{const d=g32(4),n=g16(d);for(let k=0;k<n;k++){const e=d+2+k*12;if(g16(e)===0x0112){ori=g16(e+8);break}}}catch(e){}}
+  if(mk>=0xC0&&mk<=0xCF&&mk!==0xC4&&mk!==0xC8&&mk!==0xCC){h=(u[i+5]<<8)|u[i+6];w=(u[i+7]<<8)|u[i+8];break}
+  i+=2+len}
+ return w?{w,h,ori}:null}catch(e){return null}}
+function orient(src,ori,max){const sw=src.width,sh=src.height,k=Math.min(1,max/Math.max(sw,sh));const sw2=Math.round(sw*k),sh2=Math.round(sh*k);const swap=ori>=5&&ori<=8;const c=document.createElement("canvas");c.width=swap?sh2:sw2;c.height=swap?sw2:sh2;const x=c.getContext("2d");
+ const T={2:[-1,0,0,1,sw2,0],3:[-1,0,0,-1,sw2,sh2],4:[1,0,0,-1,0,sh2],5:[0,1,1,0,0,0],6:[0,1,-1,0,sh2,0],7:[0,-1,-1,0,sh2,sw2],8:[0,-1,1,0,0,sw2]}[ori];if(T)x.setTransform(...T);x.drawImage(src,0,0,sw2,sh2);return c}
+// decodifica reduciendo (sirve para fotos de 50-200 MP); devuelve un canvas listo para dibujar
+async function decodeSmall(blob,max){const info=await jpegInfo(blob);let err;
+ if(typeof createImageBitmap==="function"){
+  try{if(info&&Math.max(info.w,info.h)>max){const k=max/Math.max(info.w,info.h);const bm=await createImageBitmap(blob,{imageOrientation:"none",resizeWidth:Math.max(1,Math.round(info.w*k)),resizeHeight:Math.max(1,Math.round(info.h*k)),resizeQuality:"medium"});const c=orient(bm,info.ori,max);if(bm.close)bm.close();return c}
+   const bm=await createImageBitmap(blob,info?{imageOrientation:"none"}:{});const c=orient(bm,info?info.ori:1,max);if(bm.close)bm.close();return c}catch(e){err=e}}
+ try{const im=await loadImg(blob);return orient(im,1,max)}catch(e){throw new Error("no se pudo abrir la foto ("+(blob.type||"tipo desconocido")+", "+Math.round(blob.size/1e6)+" MB): "+((err&&err.message)||e.message))}}
+async function mkPhoto(blob){const p={blob,url:"",thumb:null};try{const c=await decodeSmall(blob,420);p.thumb=await new Promise(r=>c.toBlob(r,"image/jpeg",.75));p.url=URL.createObjectURL(p.thumb)}catch(e){p.err=e.message}return p}
 function prep(im,long=3000,rot=0){const k=long/Math.max(im.width,im.height);let w=Math.round(im.width*k),h=Math.round(im.height*k);
  const c=document.createElement("canvas");const swap=rot===90||rot===270;c.width=swap?h:w;c.height=swap?w:h;const x=c.getContext("2d");x.translate(c.width/2,c.height/2);x.rotate(rot*Math.PI/180);x.drawImage(im,-w/2,-h/2,w,h);
  const d=x.getImageData(0,0,c.width,c.height),p=d.data,n=c.width*c.height,g=new Uint8Array(n),hist=new Uint32Array(256);
@@ -234,7 +249,7 @@ async function runOCR_(blob,idx){const m=$("ocrMsg");const plate=idx===3;let sta
   stage="iniciando el motor OCR ("+(tessLocal?"archivos locales":"CDN")+")";
   try{worker=await Tesseract.createWorker("eng",1,tessLocal?{workerPath:TESS_LOCAL+"worker.min.js",corePath:TESS_LOCAL,langPath:TESS_LOCAL,gzip:true}:{})}
   catch(e1){if(!tessLocal)throw e1;stage="el motor local falló ("+emsg(e1)+"); probando por internet";say("Reintentando por internet…");worker=await Tesseract.createWorker("eng",1,{})}
-  stage="preparando la imagen (contraste y tamaño)";const im=await loadImg(blob);const texts=[],errs=[];let step=0;const sp=async(...a)=>{try{return await prep(...a)}catch(e){errs.push("imagen: "+emsg(e));return [blob,blob]}};
+  stage="preparando la imagen (contraste y tamaño)";const im=await decodeSmall(blob,3000);const texts=[],errs=[];let step=0;const sp=async(...a)=>{try{return await prep(...a)}catch(e){errs.push("imagen: "+emsg(e));return [blob,blob]}};
   const pass=async(img,psm,label)=>{step++;stage="leyendo la imagen, "+label;say(`${label} (pasada ${step})…`);try{await worker.setParameters({tessedit_pageseg_mode:String(psm),preserve_interword_spaces:"1"});const r=await worker.recognize(img);texts.push(r.data.text);return r.data.text}catch(e){errs.push(label+": "+emsg(e));return ""}};
   if(!plate){const [g]=await sp(im,2400);const t=await pass(g,6,"Leyendo foto");await worker.terminate();worker=null;if(!texts.length&&errs.length)throw new Error(errs[0]);
    const found=detectTag(t);if(found&&!curTag)selectEq(found,true);else m.innerHTML=curTag?"":'<div class="msg ok">Foto 1 leída. No se detectó un TAG: elige el equipo en la lista.</div>';return}
@@ -290,7 +305,7 @@ async function selectEq(tag,auto){curTag=tag;const e=EQMAP[tag];
  $("eqInfo").innerHTML=`<div class="msg ${auto?"":"ok"}">${auto?"🤖 Equipo detectado en la foto: ":"✔ "}<b>${e.t}</b> · ${e.n}<br><small>${e.sede} · UT ${e.ut}${e.m?" · Lista: "+e.m+" "+e.mo+" S/N "+e.s:" · sin marca/modelo/serie en la lista"}</small>${auto?"<br><small>Si no es correcto, escribe otro arriba.</small>":""} <button class="btn sec sm" type="button" id="eqX">Quitar</button></div>`;
  $("eqX").onclick=()=>selectEq("",false);renderPhotos()}
 async function eqProgress(){const done=new Set((await all()).map(r=>r.tag).filter(Boolean));$("eqProg").textContent=`${done.size} de ${EQUIPOS.length} levantados`}
-function loadRec(r){setTec(r.tec);showRaw(r.ocr||"");fields.forEach(k=>{$("f_"+k).value=r[k]||"";$("f_"+k).dataset.src="user"});editingId=r.id;curTag=r.tag||"";$("f_eq").value=r.tag?r.tag+" — "+(r.nombre||""):"";$("eqInfo").innerHTML="";photos=r.fotos.slice(0,4).map(b=>({blob:b,url:URL.createObjectURL(b)}));extras=r.fotos.slice(4).map(b=>({blob:b,url:URL.createObjectURL(b)}));renderPhotos();show("Form")}
+async function loadRec(r){setTec(r.tec);showRaw(r.ocr||"");fields.forEach(k=>{$("f_"+k).value=r[k]||"";$("f_"+k).dataset.src="user"});editingId=r.id;curTag=r.tag||"";$("f_eq").value=r.tag?r.tag+" — "+(r.nombre||""):"";$("eqInfo").innerHTML="";const ph=await Promise.all(r.fotos.map(mkPhoto));photos=ph.slice(0,4);while(photos.length<4)photos.push(null);extras=ph.slice(4);renderPhotos();show("Form")}
 /* ---------- importar listado de equipos (xlsx SAP / json / csv) ---------- */
 async function inflateRaw(u8){const ds=new DecompressionStream("deflate-raw");const w=ds.writable.getWriter();w.write(u8);w.close();return new Uint8Array(await new Response(ds.readable).arrayBuffer())}
 async function unzip(buf){const u=new Uint8Array(buf),dv=new DataView(buf);let e=u.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error("No es un archivo .xlsx válido");
@@ -329,7 +344,7 @@ $("saveBtn").onclick=async()=>{const m=$("saveMsg");const miss=[];
  photos.forEach((p,i)=>{if(!p)miss.push(SLOTS[i])});
  if(miss.length){m.innerHTML=`<div class="msg err">Faltan fotos obligatorias: ${miss.join("; ")}</div>`;return}
  if(!curTag&&!$("f_activo").value.trim()&&!$("f_serie").value.trim()){m.innerHTML='<div class="msg err">Elige un equipo del listado o indica código de activo / serie.</div>';return}
- const E=EQMAP[curTag]||{};const o={ocr:rawText,tec:getTec(),fecha:new Date().toISOString(),tag:curTag,nombre:E.n||"",sede:E.sede||"",ut:E.ut||"",fotos:[...photos,...extras].filter(Boolean).map(p=>p.blob)};
+ const E=EQMAP[curTag]||{};const o={thumb:photos[0]&&photos[0].thumb||null,ocr:rawText,tec:getTec(),fecha:new Date().toISOString(),tag:curTag,nombre:E.n||"",sede:E.sede||"",ut:E.ut||"",fotos:[...photos,...extras].filter(Boolean).map(p=>p.blob)};
  fields.forEach(k=>o[k]=$("f_"+k).value.trim());if(editingId)o.id=editingId;
  await put(o);m.innerHTML='<div class="msg ok">✔ Equipo guardado.</div>';clearForm(false);refresh();eqProgress()};
 function clearForm(msg=true){setTec([]);showRaw("");curTag="";$("f_eq").value="";$("eqInfo").innerHTML="";photos=[null,null,null,null];extras=[];editingId=null;fields.forEach(k=>{const e=$("f_"+k);if(e.tagName==="SELECT")e.selectedIndex=0;else{e.value="";e.dataset.src=""}});$("sug").innerHTML="";$("ocrMsg").innerHTML="";if(msg)$("saveMsg").innerHTML="";renderPhotos()}
@@ -338,7 +353,7 @@ async function refresh(){$("cnt").textContent=(await all()).length;eqProgress()}
 /* ---------- lista ---------- */
 async function renderList(){const q=$("q").value.toLowerCase();const rows=(await all()).reverse().filter(r=>!q||[...fields,"tag","nombre","sede"].some(k=>(r[k]||"").toLowerCase().includes(q)));
  const el=$("list");el.innerHTML=rows.length?"":"<p><small>Sin registros.</small></p>";
- rows.forEach(r=>{const d=document.createElement("div");d.className="item";const u=URL.createObjectURL(r.fotos[0]);
+ rows.forEach(r=>{const d=document.createElement("div");d.className="item";const u=r.thumb?URL.createObjectURL(r.thumb):"";
   d.innerHTML=`<img src="${u}"><div class="t"><b>${r.tag||r.activo||"(sin TAG)"} · ${r.nombre||(r.marca+" "+r.modelo)}</b><small>S/N ${r.serie} · ${r.usuario} · ${r.ubic}</small><small>${r.estado} · ${r.fotos.length} fotos</small></div><button class="btn sec sm">Editar</button><button class="btn red sm">🗑</button>`;
   const [be,bd]=d.querySelectorAll("button");
   be.onclick=()=>loadRec(r);
@@ -379,5 +394,6 @@ $("wipe").onclick=async()=>{if(confirm("¿Borrar TODOS los registros? Exporta an
 renderPhotos();
 try{setEquipos(JSON.parse(localStorage.getItem("lev_equipos")||"[]"),false)}catch(e){setEquipos([],false)}
 $("boot").style.display="none";
-try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(function(){})}catch(e){}
+try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register("sw.js").then(function(reg){reg.update&&reg.update();reg.addEventListener("updatefound",function(){var w=reg.installing;if(w)w.addEventListener("statechange",function(){if(w.state==="installed"&&navigator.serviceWorker.controller)newVer()})})}).catch(function(){});var had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener("controllerchange",function(){if(had)newVer();had=true})}}catch(e){}
+function newVer(){var b=$("errBar");b.style.display="block";b.style.background="#0b5cab";b.innerHTML='Nueva versión disponible. <button class="btn sm" style="background:#fff;color:#0b5cab" onclick="location.reload()">Recargar</button>'}
 </script></body></html>
