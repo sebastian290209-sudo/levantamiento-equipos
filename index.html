@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b5cab"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Levantamiento">
+<title>Levantamiento de equipos</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:#f3f5f8;color:#1b2430}
+header{background:#0b5cab;color:#fff;padding:12px 16px;position:sticky;top:0;z-index:5;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;flex:1}
+nav button{background:#ffffff22;color:#fff;border:0;padding:8px 12px;border-radius:8px;font-size:14px;margin-left:4px}
+nav button.on{background:#fff;color:#0b5cab;font-weight:600}
+main{max-width:860px;margin:0 auto;padding:14px}
+.card{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px #0001}
+label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+input,select,textarea{width:100%;padding:10px;border:1px solid #c5ccd6;border-radius:8px;font-size:16px;background:#fff}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:560px){.row{grid-template-columns:1fr}}
+.btn{background:#0b5cab;color:#fff;border:0;padding:11px 16px;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer}
+.btn.sec{background:#e3e9f1;color:#1b2430}.btn.red{background:#c0392b}.btn.sm{padding:7px 10px;font-size:13px}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.slot{border:2px dashed #9fb0c5;border-radius:10px;min-height:120px;position:relative;display:flex;align-items:center;justify-content:center;text-align:center;font-size:13px;color:#52627a;overflow:hidden;cursor:pointer;background:#fafbfd}
+.slot.ok{border:2px solid #1e9e5a}.slot.req{border-color:#0b5cab}
+.slot img{width:100%;height:120px;object-fit:cover;display:block}
+.slot .tag{position:absolute;left:0;right:0;bottom:0;background:#000a;color:#fff;font-size:11px;padding:3px}
+.slot .x{position:absolute;top:4px;right:4px;background:#c0392b;color:#fff;border:0;border-radius:50%;width:24px;height:24px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.chip{background:#e6f0fb;border:1px solid #9cc1ea;border-radius:16px;padding:4px 10px;font-size:13px;cursor:pointer}
+.msg{padding:8px 10px;border-radius:8px;font-size:13px;margin-top:8px;background:#eef3f9}.msg.err{background:#fde8e6;color:#8a1f12}.msg.ok{background:#e3f6ea;color:#14633a}
+.item{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #eef0f3}
+.item img{width:56px;height:56px;object-fit:cover;border-radius:8px;background:#ddd}.item .t{flex:1;min-width:0}.item .t b,.item .t small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-top:6px}.btn{min-height:46px}input,select,textarea{min-height:46px}
+#errBar{display:none;background:#c0392b;color:#fff;padding:10px;font-size:14px;position:sticky;top:0;z-index:20}
+#boot{background:#fff3cd;color:#664d03;padding:14px;font-size:15px}
+@media(max-width:600px){header{padding:8px 10px}header h1{font-size:16px;flex:none;width:100%}nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#0b5cab;padding:6px;z-index:8;gap:4px}nav button{flex:1;margin:0;padding:12px 4px;font-size:14px}main{padding:10px 10px 90px}.photos{grid-template-columns:repeat(2,1fr)}.slot{min-height:130px}.slot img{height:130px}.btn{font-size:16px}}
+.hide{display:none!important}#camModal:not(.hide){display:flex!important}
+</style></head><body>
+<div id="errBar"></div>
+<noscript><div style="background:#fff3cd;padding:14px">Este visor no ejecuta JavaScript. Abre la aplicación con Chrome o Safari.</div></noscript>
+<div id="boot">⏳ Cargando… Si este mensaje no desaparece, el visor donde abriste el archivo (WhatsApp, correo, Archivos, vista previa) no ejecuta la aplicación. Ábrela desde el enlace HTTPS o con Chrome / Safari.</div>
+<script>window.addEventListener("error",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+(e.message||e)+" — toma captura y envíala para corregirlo."}});window.addEventListener("unhandledrejection",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+((e.reason&&e.reason.message)||e.reason)}});</script>
+<header><h1>📋 Levantamiento de equipos</h1>
+<nav><button id="nForm" class="on">Nuevo</button><button id="nList">Registros (<span id="cnt">0</span>)</button><button id="nExp">Exportar</button></nav></header>
+<main>
+<section id="vForm">
+<div class="card">
+<b>Equipo a levantar</b> <small>(del listado SAP PM: <span id="eqProg"></span>)</small>
+<input id="f_eq" list="eqlist" placeholder="Escribe TAG o nombre (ej. CHL-0001)" autocomplete="off">
+<datalist id="eqlist"></datalist>
+<div id="eqInfo"></div>
+<div style="margin-top:8px"><small id="eqCount"></small> <button class="btn sec sm" type="button" id="eqImp">📥 Cargar listado de equipos</button><input type="file" id="eqFile" class="hide" accept=".xlsx,.json,.csv"></div>
+<div id="eqImpMsg"></div>
+</div>
+<div class="card">
+<b>Fotos del equipo</b> <small>(mínimo 4; la 4ª debe mostrar la placa)</small>
+<div class="photos" id="photos"></div>
+<div id="ocrMsg"></div>
+</div>
+<div class="card">
+<b>Datos técnicos de la placa</b> <small>(se agregan solos al leer la foto de la placa; revísalos, edítalos o bórralos)</small>
+<div id="tec"></div>
+<button class="btn sec sm" type="button" id="tecAdd" style="margin-top:8px">➕ Agregar dato</button>
+<div id="rawBox" style="margin-top:10px"></div>
+</div>
+<div class="card">
+<div class="row"><div><label>Código de activo</label>
+<div style="display:flex;gap:6px"><input id="f_activo" placeholder="Ej. AF-001234"><button class="btn sec sm" id="scanBtn" type="button">📷 Escanear</button></div></div>
+<div><label>Tipo de equipo / objeto</label><input id="f_tipo" list="tipos" placeholder="Ej. Chiller, Bomba, UMA"></div></div><datalist id="tipos"><option>Chiller</option><option>Bomba</option><option>Motor</option><option>Torre de enfriamiento</option><option>UMA / Manejadora</option><option>Fan coil</option><option>Tablero eléctrico</option><option>Computador</option><option>Otro</option></datalist>
+<div class="row"><div><label>Marca</label><input id="f_marca" list="marcas"></div><div><label>Modelo</label><input id="f_modelo"></div></div>
+<datalist id="marcas"><option>Dell</option><option>HP</option><option>Lenovo</option><option>Asus</option><option>Acer</option><option>Apple</option><option>Samsung</option><option>LG</option><option>Epson</option><option>Cisco</option><option>Canon</option><option>Brother</option></datalist>
+<label>Número de serie</label><input id="f_serie" autocapitalize="characters">
+<div class="chips" id="sug"></div>
+<div class="row"><div><label>Usuario / responsable</label><input id="f_usuario"></div><div><label>Ubicación</label><input id="f_ubic" placeholder="Piso, oficina, área"></div></div>
+<div class="row"><div><label>Estado</label><select id="f_estado"><option>Bueno</option><option>Regular</option><option>Malo</option><option>Fuera de servicio</option></select></div><div><label>Observaciones</label><input id="f_obs"></div></div>
+<div id="saveMsg"></div>
+<div style="margin-top:12px;display:flex;gap:8px"><button class="btn" id="saveBtn">Guardar equipo</button><button class="btn sec" id="clearBtn">Limpiar</button></div>
+</div></section>
+
+<section id="vList" class="hide"><div class="card"><input id="q" placeholder="Buscar por activo, serie, marca, usuario..."><div id="list"></div></div></section>
+
+<section id="vExp" class="hide"><div class="card">
+<b>Exportar para el computador corporativo</b>
+<p><small>Descarga y pasa el archivo por correo, Teams/OneDrive o cable USB.</small></p>
+<button class="btn" id="eZip">📦 Paquete ZIP (Excel/CSV + fotos)</button>
+<p><button class="btn sec" id="ePend">📝 CSV de equipos pendientes (aún sin levantar)</button></p><p><button class="btn sec" id="eCsv">📄 Solo CSV (abre en Excel)</button></p>
+<p><button class="btn sec" id="eJson">💾 Respaldo JSON con fotos (para importar en otro dispositivo)</button></p>
+<label>Importar respaldo JSON</label><input type="file" id="iJson" accept=".json">
+<div id="expMsg"></div>
+<hr><button class="btn red sm" id="wipe">Borrar todos los registros</button>
+</div></section>
+</main>
+<input type="file" id="cam" accept="image/*" capture="environment" class="hide">
+<input type="file" id="gal" accept="image/*" class="hide">
+<div id="camModal" class="hide" style="position:fixed;inset:0;background:#000;z-index:9;color:#fff;text-align:center;display:flex;flex-direction:column"><div id="camLbl" style="padding:8px;font-weight:600"></div><video id="cvid" playsinline muted style="flex:1;min-height:0;width:100%;object-fit:contain"></video><div style="padding:12px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn sec" id="camGal">🖼 Galería</button><button class="btn" id="camShot" style="font-size:18px;padding:14px 26px">📸 Capturar</button><button class="btn sec" id="camClose">Listo</button></div><div id="camCnt" style="padding-bottom:10px;font-size:13px"></div></div>
+<div id="scanModal" class="hide" style="position:fixed;inset:0;background:#000d;z-index:9;padding:14px;color:#fff;text-align:center"><video id="vid" playsinline style="max-width:100%;max-height:70vh"></video><p id="scanTxt">Apunta al código…</p><button class="btn" id="scanClose">Cerrar</button></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const SLOTS=["1. Vista general / frontal","2. Parte posterior","3. Lateral o conexiones","4. PLACA (serie/modelo)"];
+let photos=[null,null,null,null]; // {blob,url}
+let extras=[]; let editingId=null; let pendingSlot=null;
+/* ---------- IndexedDB ---------- */
+let db=null,mem=[],memId=1,memMode=false;
+function noDb(){memMode=true;db=null;const b=$("errBar");b.style.display="block";b.style.background="#b8860b";b.textContent="⚠ Este navegador no permite guardar datos permanentes. Los registros se guardan solo mientras la página esté abierta: exporta (ZIP) antes de cerrarla."}
+try{const req=indexedDB.open("levantamiento",1);
+req.onupgradeneeded=e=>e.target.result.createObjectStore("eq",{keyPath:"id",autoIncrement:true});
+req.onsuccess=e=>{db=e.target.result;refresh()};
+req.onerror=()=>{noDb();refresh()};req.onblocked=()=>{noDb();refresh()}}catch(e){noDb();setTimeout(refresh,0)}
+const tx=(m)=>db.transaction("eq",m).objectStore("eq");
+const all=()=>memMode?Promise.resolve(mem.slice()):!db?Promise.resolve([]):new Promise(r=>{const q=tx("readonly").getAll();q.onsuccess=()=>r(q.result);q.onerror=()=>r([])});
+const put=o=>memMode?Promise.resolve((()=>{if(o.id){const i=mem.findIndex(x=>x.id===o.id);if(i>=0){mem[i]=o;return o.id}}o.id=memId++;mem.push(o);return o.id})()):new Promise(r=>{try{const q=tx("readwrite").put(o);q.onsuccess=()=>r(q.result);q.onerror=()=>{noDb();put(o).then(r)}}catch(e){noDb();put(o).then(r)}});
+const del=id=>memMode?Promise.resolve(void(mem=mem.filter(x=>x.id!==id))):new Promise(r=>{const q=tx("readwrite").delete(id);q.onsuccess=r});
+/* ---------- navegación ---------- */
+function show(v){["Form","List","Exp"].forEach(x=>{$("v"+x).classList.toggle("hide",x!==v);$("n"+x).classList.toggle("on",x===v)});if(v==="List")renderList()}
+$("nForm").onclick=()=>show("Form");$("nList").onclick=()=>show("List");$("nExp").onclick=()=>show("Exp");
+/* ---------- fotos ---------- */
+function renderPhotos(){const el=$("photos");el.innerHTML="";
+ const mk=(label,p,i,extra)=>{const d=document.createElement("div");d.className="slot "+(p?"ok":"req");
+  d.innerHTML=p?`<img src="${p.url}"><div class="tag">${curTag?curTag+" · ":""}${label}</div><button class="x" type="button">×</button>`:`📷<br>${label}`;
+  d.onclick=ev=>{if(ev.target.className==="x"){if(extra)extras.splice(i,1);else photos[i]=null;renderPhotos();return}pick(i,extra)};el.appendChild(d)};
+ SLOTS.forEach((l,i)=>mk(l,photos[i],i,false));
+ extras.forEach((p,i)=>mk("Extra "+(i+1),p,i,true));
+ const a=document.createElement("div");a.className="slot";a.innerHTML="➕<br>Foto adicional";a.onclick=()=>pick(extras.length,true);el.appendChild(a)}
+let EQUIPOS=[],EQMAP={};
+function setEquipos(list,save){EQUIPOS=list;EQMAP=Object.fromEntries(EQUIPOS.map(e=>[e.t,e]));
+ $("eqlist").innerHTML=EQUIPOS.map(e=>`<option value="${e.t} — ${e.n.replace(/"/g,"&quot;")}">`).join("");
+  EQUIPOS.forEach(e=>{if(e.m&&!BRANDS.includes(e.m))BRANDS.push(e.m)});
+ if(save){try{localStorage.setItem("lev_equipos",JSON.stringify(list))}catch(e){}}
+ $("eqCount").textContent=EQUIPOS.length?EQUIPOS.length+" equipos cargados":"Sin listado cargado";eqProgress()}
+let curTag="";
+const extOf=b=>({"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/heic":"heic","image/heif":"heif"}[b.type]||"jpg");
+function nextTarget(){const i=photos.findIndex(p=>!p);return i>=0?{i,extra:false}:{i:extras.length,extra:true}}
+let camTarget=null,cstream=null,track=null;
+function lbl(t){return t.extra?"Foto adicional "+(t.i+1):SLOTS[t.i]}
+function camLabel(){$("camLbl").textContent=(curTag?curTag+" · ":"")+"Siguiente: "+lbl(camTarget);$("camCnt").textContent=`Fotos obligatorias: ${photos.filter(Boolean).length}/4 · adicionales: ${extras.length}`}
+async function pick(i,extra){camTarget={i,extra};$("camModal").classList.remove("hide");camLabel();
+ try{cstream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:4096},height:{ideal:3072}},audio:false});
+  const v=$("cvid");v.srcObject=cstream;await v.play();track=cstream.getVideoTracks()[0]}
+ catch(e){$("camModal").classList.add("hide");$("cam").click()}}
+function closeCam(){if(cstream)cstream.getTracks().forEach(t=>t.stop());cstream=null;track=null;$("camModal").classList.add("hide")}
+$("camClose").onclick=closeCam;
+$("camGal").onclick=()=>{$("gal").click()};
+async function addPhoto(blob){const p={blob,url:URL.createObjectURL(blob)};const {i,extra}=camTarget;
+ if(extra)extras[i]=p;else photos[i]=p;renderPhotos();
+ if(!extra&&(i===0||i===3))runOCR(blob,i);
+ camTarget=nextTarget();if(!$("camModal").classList.contains("hide"))camLabel()}
+$("camShot").onclick=async()=>{if(!cstream)return;let blob=null;
+ try{if(window.ImageCapture)blob=await new ImageCapture(track).takePhoto()}catch(e){}
+ if(!blob){const v=$("cvid");const c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0);blob=await new Promise(r=>c.toBlob(r,"image/jpeg",0.97))}
+ await addPhoto(blob)};
+// archivo original, sin recomprimir
+async function fromFile(e){const f=e.target.files[0];e.target.value="";if(!f)return;if(!camTarget)camTarget=nextTarget();await addPhoto(f)}
+$("cam").onchange=fromFile;$("gal").onchange=fromFile;
+/* ---------- datos técnicos ---------- */
+function tecRow(k="",v=""){const d=document.createElement("div");d.className="trow";d.innerHTML='<input placeholder="Dato (ej. Potencia)"><input placeholder="Valor (ej. 15 kW)"><button class="btn red sm" type="button">×</button>';const [a,b,x]=d.children;a.value=k;b.value=v;x.onclick=()=>d.remove();$("tec").appendChild(d)}
+function getTec(){return [...$("tec").children].map(d=>({k:d.children[0].value.trim(),v:d.children[1].value.trim()})).filter(o=>o.k||o.v)}
+function setTec(l){$("tec").innerHTML="";(l||[]).forEach(o=>tecRow(o.k,o.v))}
+$("tecAdd").onclick=()=>tecRow();
+function mergeTec(list){let n=0;const cur=[...$("tec").children];
+ for(const [k,v] of list){const r=cur.find(d=>d.children[0].value.trim().toLowerCase()===k.toLowerCase());
+  if(r){if(!r.children[1].value.trim()){r.children[1].value=v;n++}}else{tecRow(k,v);n++}}return n}
+const UNITNAME={V:"Voltaje",VOLT:"Voltaje",VOLTS:"Voltaje",A:"Corriente",AMP:"Corriente",AMPS:"Corriente",HZ:"Frecuencia",KW:"Potencia",HP:"Potencia",CV:"Potencia",BHP:"Potencia",KVA:"Potencia aparente",RPM:"Velocidad","R/MIN":"Velocidad","MIN-1":"Velocidad",MIN1:"Velocidad",PSI:"Presión",BAR:"Presión",GPM:"Caudal",KG:"Peso",LB:"Peso",LBS:"Peso",PH:"Fases",PHASE:"Fases",PHASES:"Fases"};
+const LABS=["VOLTAGE","VOLTAJE","VOLTS?","TENSI[OÓ]N","AMPS?","AMPERES?","CURRENT","CORRIENTE","FREQ(?:UENCY|UENCIA)?\\.?","HZ","POWER\\s?FACTOR","COS\\s?[φΦfFqQ]","P\\.?F\\.?","POWER","POTENCIA","OUTPUT","KVA","KW","BHP","HP","CV","RPM","R\\/MIN","MIN-?1","SPEED","VELOCIDAD","PHASES?","FASES?","PH","IP","INS(?:UL)?\\.?\\s?CL(?:ASS)?\\.?","INSULATION(?:\\sCLASS)?","CLASE?(?:\\sAISL\\w*)?","CLASS","DUTY","SERVICIO","FRAME","CARCASA","EFF(?:ICIENCY)?\\.?","EFIC\\w*","WEIGHT","PESO","MASS","WT\\.?","YEAR","A[ÑN]O","DATE","FECHA","MFG\\.?(?:\\sDATE)?","MFD","MANUF\\w*","SERVICE\\sFACTOR","S\\.?F\\.?","AMB(?:IENT)?\\.?(?:\\sTEMP\\.?)?","TEMP(?:ERATURE)?\\.?","ALTITUDE","ALT\\.?","BEARINGS?","BRG","NDE","PRESS(?:URE)?\\.?","PRESI[OÓ]N","MAX\\.?\\sPRESS\\w*","PSI","BAR","FLOW","CAUDAL","GPM","CAPACITY","CAPACIDAD","HEAD","TDH","IMPELLER","REFRIG\\w*","PRIMARY","SECONDARY","PRIMARIO","SECUNDARIO","HV","LV","IMPEDANCE","VECTOR\\sGROUP","COOLING","OIL","ENCL\\w*","STANDARD","STD\\.?","NORMA","ORIGIN","ORIGEN","MADE\\sIN","COUNTRY","MANUFACTURER","FABRICANTE","VOLUME","VOLUMEN","STAGES?","CONNECTION","CONEXI[OÓ]N","A[ÑN]O\\sDE\\s[A-Za-zÁ-ú]+","FECHA\\sDE\\s[A-Za-zÁ-ú]+","GRUPO\\sDE\\sCONEXI[OÓ]N","TENSI[OÓ]N\\s(?:PRIMARIA|SECUNDARIA)","PESO\\sTOTAL","MAX(?:IMUM)?\\.?\\s(?:WORKING\\s)?PRESS\\w*","DESIGN\\sPRESS\\w*","FLA","LRA","RLA","MCA","MOCP","CHARGE","MANUFACTURED","ACEITE","ENFRIAMIENTO","MOTOR","V","A","KG","LBS?"];
+const STOPS=["SERIE","SERIAL(?:\\s?(?:NO|NUM\\w*|NUMBER))?\\.?","SER\\.?\\s?NO\\.?","S\\/N","MODEL(?:O)?","MOD\\.?","TYPE","TIPO","P\\/N","PART\\sNO\\.?","TAG","ORDER","CAT\\.?\\s?NO\\.?","BRAND","MARCA"];
+const LABRE0=new RegExp("(^|[^A-Za-zÁ-ú0-9])((?:"+[...LABS].sort((x,y)=>y.length-x.length).join("|")+")|(?:"+STOPS.join("|")+"))(?![A-Za-zÁ-ú])","gi");
+const labMatches=l=>[...l.matchAll(LABRE0)].map(m=>({index:m.index+m[1].length,1:m[2]}));
+const STOPRE=new RegExp("^(?:"+STOPS.join("|")+")$","i");
+const NUM="\\d+(?:[.,]\\d+)?(?:\\s?[\\/\\-–Y~Δ]\\s?\\d+(?:[.,]\\d+)?)*";
+function normPlate(t){return t.replace(/[|¦]/g," ").replace(/[‘’´`]/g,"'").replace(/Ф|ф/g,"φ").replace(/(\d)[ \t]?H[2Zz]\b/g,"$1 Hz").replace(/\brnin\b/gi,"min").replace(/(\d)[ \t]*[kK][wW]\b/g,"$1 kW").replace(/\bDUTY(S\d)\b/gi,"DUTY $1").replace(/\bINS\.?[ \t]?CL[ \t]?([A-H])\b/gi,"INS CL $1").replace(/\b(CLASS|CLASE)([A-H])\b/gi,"$1 $2").replace(/[ \t]+/g," ")}
+function extractTec(txt){const out=[];const seen=new Set();
+ const push=(k,v)=>{k=k.replace(/[\s:=.\-–]+$/,"").replace(/\s+/g," ").trim();v=v.replace(/^[\s:=.\-–]+|[\s,;:.]+$/g,"").trim();if(!k||!v||v.length>32||!/[A-Za-z0-9]/.test(v))return;
+  const id=k.toLowerCase()+"|"+v.toLowerCase();if(seen.has(id))return;seen.add(id);
+  let kk=k,n=2;while(out.some(o=>o[0]===kk)){kk=k+" ("+n+")";n++}out.push([kk,v])};
+ const lines=normPlate(txt).split(/\n/).map(l=>l.trim()).filter(l=>l.length>1);
+ const UNITW=/^(kg|lbs?|m|mm|cm|in|ft|psi|psig|bar|gpm|l|min|s|h|ohm|ma|kpa|mpa|v|a|hz|kw|hp|kva|rpm|m3\/h|l\/s|l\/min)$/i;
+ const cutVal=t=>{const tk=t.trim().split(/\s+/).filter(Boolean);if(!tk.length)return["",""];const take=[tk[0]];let i=1;
+  for(;i<tk.length;i++){const w=tk[i];if(/\d/.test(w)||UNITW.test(w)||/^[%°Ω]/.test(w))take.push(w);else break}
+  return [take.join(" "),tk.slice(i).join(" ")]};
+ for(const line of lines){
+  const ms=labMatches(line);if(!ms.length)ms.length=0;
+  const segs=[];let pos=0;for(const m of ms){segs.push(line.slice(pos,m.index));pos=m.index+m[1].length}segs.push(line.slice(pos));
+  const consumed=new Array(segs.length).fill(false);const NE=new RegExp("("+NUM+")\\s?$");let prev=null;
+  for(let k=0;k<ms.length;k++){const label=ms[k][1].trim();if(STOPRE.test(label)){prev=null;continue}
+   const U=UNITNAME[label.toUpperCase().replace(/[^A-Z\/0-9\-]/g,"")];const segB=segs[k],segA=segs[k+1].replace(/^[\s:=.\-–]+/,"");
+   if(U){const nb=segB.match(NE);
+    if(!consumed[k]&&nb){push(U,nb[1]+" "+label);consumed[k]=true;prev=null;continue}
+    if(consumed[k]&&prev&&!prev.unit&&/\d$/.test(prev.v)){const o=out.find(x=>x[0]===prev.key);if(o){o[1]+=" "+label;prev=null;continue}}}
+   if(label.length<=2&&!/^\d/.test(segA.trim()))continue;
+   const [v,rest]=cutVal(segA);if(!v){prev=null;continue}
+   const key=U?label+" ("+U+")":label;push(key,v);prev={key:out.find(x=>x[0]===key||x[0].startsWith(key+" ("))?.[0]||key,v,unit:!!U};if(!rest)consumed[k+1]=true;
+   if(rest){const re=/([A-Za-zÁ-ú][A-Za-zÁ-ú.\/%φ]{2,}(?:\s[A-Za-zÁ-ú.]{2,})?)\s*[:=]?\s*(\d[\d.,\/\-–]*(?:\s?(?:kg|lbs?|mm|in|ft|psig|psi|bar|gpm|%|°C|Hz|kW|HP|rpm|V|A|m))?)/g;let mm;while((mm=re.exec(rest))&&!STOPRE.test(mm[1].trim()))push(mm[1],mm[2])}}
+ // 2) "Etiqueta: valor" genérico (cualquier texto)
+  const g=line.match(/^([A-Za-zÁ-ú][A-Za-zÁ-ú .\/()%φ-]{2,28}?)\s*[:=]\s*(\S.{0,30})$/);
+  if(g&&!STOPRE.test(g[1].trim())&&!/serial|serie|s\/n|model|type|tag/i.test(g[1])&&!out.some(o=>o[0].toLowerCase()===g[1].trim().toLowerCase()))push(g[1],g[2]);
+  // 3) etiqueta + valor con unidad pegada, sin etiqueta conocida: "Weight 120kg" ya cubierto; "Frame 160M"
+  const g2=line.match(/^([A-Za-zÁ-ú][A-Za-zÁ-ú .\/%φ-]{2,20}?)\s+(\d[\d.,\/\-–]*\s?[A-Za-z%°Ω³²\/]{0,6})$/);
+  if(g2&&!out.some(o=>o[0].toLowerCase()===g2[1].trim().toLowerCase())&&!out.some(o=>o[1].includes(g2[2].trim()))&&!STOPRE.test(g2[1].trim())&&!/serial|serie|s\/n|model|type|tag/i.test(g2[1]))push(g2[1],g2[2])}
+ // 4) valores sueltos reconocibles
+ const T=normPlate(txt);const has=v=>out.some(o=>o[1].replace(/\s/g,"").toLowerCase().includes(v.replace(/\s/g,"").toLowerCase()));
+ for(const [k,re] of [["Grado de protección",/\bIP\s?\d{2}\b/i],["Refrigerante",/\bR-?\d{2,3}[A-Z]?\b/],["Clase de aislamiento",/\bINS(?:UL)?\.?\s?CL(?:ASS)?\.?\s?([A-H])\b/i],["Servicio",/\bS[1-9]\b/]]){const m=T.match(re);if(m&&!has(m[1]||m[0]))push(k,(m[1]||m[0]).toUpperCase())}
+ return out.slice(0,60)}
+let lastIn=null;document.addEventListener("focusin",e=>{if(e.target.matches("#vForm input")&&e.target.id!=="f_eq")lastIn=e.target});
+let rawText="";
+function showRaw(t){rawText=t;const box=$("rawBox");if(!t){box.innerHTML="";return}
+ box.innerHTML='<details open><summary><b>Texto leído de la placa</b> <small>(toca una palabra para pasarla al último campo en el que escribiste; ➕ agrega la línea completa como dato)</small></summary><div id="rawLines"></div></details>';
+ const el=$("rawLines");t.split(/\n/).filter(l=>l.trim()).forEach(l=>{const d=document.createElement("div");d.style.cssText="font-size:13px;padding:3px 0;border-bottom:1px solid #eef0f3";
+  const add=document.createElement("button");add.textContent="➕";add.type="button";add.className="btn sec sm";add.style.marginRight="6px";
+  add.onclick=()=>{const m=l.match(/^(.{2,28}?)\s*[:=]\s*(.+)$/);if(m)tecRow(m[1].trim(),m[2].trim());else tecRow("",l.trim())};d.appendChild(add);
+  l.split(/\s+/).forEach(w=>{const sp=document.createElement("span");sp.className="chip";sp.style.margin="0 3px 3px 0";sp.style.display="inline-block";sp.textContent=w;
+   sp.onclick=()=>{if(lastIn){lastIn.value=(lastIn.closest("#tec")&&lastIn.value?lastIn.value+" ":"")+w;lastIn.dataset.src="user";lastIn.focus()}else tecRow("",w)};d.appendChild(sp)});el.appendChild(d)})}
+/* ---------- OCR (Tesseract.js, requiere internet la 1ª vez) ---------- */
+const TESS_LOCAL=new URL("tess/",location.href).href;let tessLocal=false;
+async function loadTess(){if(window.Tesseract)return;
+ if(location.protocol!=="file:"){try{await loadScript(TESS_LOCAL+"tesseract.min.js");tessLocal=true;return}catch(e){}}
+ await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js")}
+function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+function loadImg(blob){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=URL.createObjectURL(blob)})}
+function prep(im,long=3000,rot=0){const k=long/Math.max(im.width,im.height);let w=Math.round(im.width*k),h=Math.round(im.height*k);
+ const c=document.createElement("canvas");const swap=rot===90||rot===270;c.width=swap?h:w;c.height=swap?w:h;const x=c.getContext("2d");x.translate(c.width/2,c.height/2);x.rotate(rot*Math.PI/180);x.drawImage(im,-w/2,-h/2,w,h);
+ const d=x.getImageData(0,0,c.width,c.height),p=d.data,n=c.width*c.height,g=new Uint8Array(n),hist=new Uint32Array(256);
+ for(let i=0;i<n;i++){const v=(p[4*i]*.299+p[4*i+1]*.587+p[4*i+2]*.114)|0;g[i]=v;hist[v]++}
+ let lo=0,hi=255,acc=0;for(let v=0;v<256;v++){acc+=hist[v];if(acc>n*.02){lo=v;break}}acc=0;for(let v=255;v>=0;v--){acc+=hist[v];if(acc>n*.02){hi=v;break}}
+ const sc=255/Math.max(1,hi-lo);const gray=new Uint8Array(n);for(let i=0;i<n;i++)gray[i]=Math.max(0,Math.min(255,(g[i]-lo)*sc));
+ // umbral adaptativo (imagen integral)
+ const W=c.width,H=c.height,I=new Float64Array((W+1)*(H+1));for(let y=0;y<H;y++){let r=0;for(let xx=0;xx<W;xx++){r+=gray[y*W+xx];I[(y+1)*(W+1)+xx+1]=I[y*(W+1)+xx+1]+r}}
+ const R=Math.max(15,Math.round(W/60)),bin=new Uint8Array(n);
+ for(let y=0;y<H;y++){const y0=Math.max(0,y-R),y1=Math.min(H,y+R+1);for(let xx=0;xx<W;xx++){const x0=Math.max(0,xx-R),x1=Math.min(W,xx+R+1);const s=I[y1*(W+1)+x1]-I[y0*(W+1)+x1]-I[y1*(W+1)+x0]+I[y0*(W+1)+x0];const m=s/((x1-x0)*(y1-y0));bin[y*W+xx]=gray[y*W+xx]<m-12?0:255}}
+ const mk=a=>{const o=document.createElement("canvas");o.width=W;o.height=H;const ox=o.getContext("2d"),od=ox.createImageData(W,H);for(let i=0;i<n;i++){od.data[4*i]=od.data[4*i+1]=od.data[4*i+2]=a[i];od.data[4*i+3]=255}ox.putImageData(od,0,0);return new Promise(r=>o.toBlob(r,"image/png"))};
+ return Promise.all([mk(gray),mk(bin)])}
+const wordsOf=t=>(t.match(/[A-Za-z0-9]{3,}/g)||[]).length;
+function mergeLines(texts){const seen=new Set(),out=[];for(const t of texts)for(const l of t.split(/\n/)){const L=l.trim();if(L.length<2)continue;const key=L.toLowerCase().replace(/[^a-z0-9]/g,"");if(key.length<2||seen.has(key))continue;seen.add(key);out.push(L)}return out.join("\n")}
+async function runOCR(blob,idx){const m=$("ocrMsg");const plate=idx===3;const say=t=>m.innerHTML='<div class="msg">🔎 '+t+'</div>';
+ say("Preparando lectura… (la primera vez descarga el motor OCR; requiere internet)");
+ let worker;
+ try{await loadTess();
+  worker=await Tesseract.createWorker("eng",1,tessLocal?{workerPath:TESS_LOCAL+"worker.min.js",corePath:TESS_LOCAL,langPath:TESS_LOCAL,gzip:true}:{});
+  const im=await loadImg(blob);const texts=[];let step=0;
+  const pass=async(img,psm,label)=>{step++;say(`${label} (pasada ${step})…`);await worker.setParameters({tessedit_pageseg_mode:String(psm),preserve_interword_spaces:"1"});const r=await worker.recognize(img);texts.push(r.data.text);return r.data.text};
+  if(!plate){const [g]=await prep(im,2400);const t=await pass(g,6,"Leyendo foto");await worker.terminate();worker=null;
+   const found=detectTag(t);if(found&&!curTag)selectEq(found,true);else m.innerHTML=curTag?"":'<div class="msg ok">Foto 1 leída. No se detectó un TAG: elige el equipo en la lista.</div>';return}
+  let [g,b]=await prep(im,3000,0);
+  await pass(g,6,"Placa (contraste)");await pass(g,11,"Placa (texto disperso)");await pass(b,6,"Placa (binarizada)");await pass(b,11,"Placa (binarizada, dispersa)");
+  if(wordsOf(mergeLines(texts))<25){for(const rot of [90,270,180]){const [gr]=await prep(im,3000,rot);await pass(gr,6,"Probando rotación "+rot+"°")}}
+  await worker.terminate();worker=null;
+  const all_=mergeLines(texts);
+  const found=detectTag(all_);if(found&&!curTag)selectEq(found,true);
+  parsePlate(all_);
+  const base=k=>{const m=k.match(/\(([^)\d][^)]*)\)\s*$/);return (m?m[1]:k).replace(/\s*\(\d+\)$/,"").toLowerCase().replace(/[^a-záéíóúñ0-9]/g,"")};
+  const fin=[];for(const t of texts){const ex=extractTec(t);const have=new Set(fin.map(o=>base(o[0])));const firstPass=!fin.length;for(const o of ex){if(firstPass||!have.has(base(o[0])))fin.push(o)}}
+  if(!fin.length)for(const o of extractTec(all_))fin.push(o);
+  const n=mergeTec(fin);
+  $("ocrMsg").insertAdjacentHTML("afterbegin",`<div class="msg ok">⚙ ${n} datos técnicos agregados desde la placa. Revisa abajo y completa lo que falte tocando el texto leído.</div>`)}
+ catch(e){if(worker)try{await worker.terminate()}catch(_){};m.innerHTML='<div class="msg err">No se pudo ejecutar el OCR (¿sin internet?). Escribe/elige los datos manualmente; la foto queda guardada igual.</div>'}}
+function detectTag(txt){const t=txt.toUpperCase().replace(/[‐‑–—_ ]/g,"-").replace(/-+/g,"-");const m=t.match(/[A-Z]{2,5}-?\d{3,4}/g)||[];
+ for(const x of m){const k=x.includes("-")?x:x.replace(/^([A-Z]+)(\d+)$/,"$1-$2");if(EQMAP[k])return k}return""}
+const BRANDS=["Dell","HP","Hewlett","Lenovo","Asus","Acer","Apple","Samsung","LG","Epson","Cisco","Canon","Brother","Toshiba","MSI","Huawei","Xerox","Ricoh","Kyocera"];
+function parsePlate(txt){const lines=txt.split(/\n/).map(s=>s.trim()).filter(Boolean);const sug={serie:[],modelo:[]};let marca="";
+ for(const b of BRANDS)if(new RegExp(b,"i").test(txt)){marca=b==="Hewlett"?"HP":b;break}
+ const clean=s=>s.replace(/^[\s:#.\-]+|[\s]+$/g,"");
+ lines.forEach(l=>{let m;
+  if(m=l.match(/(?:s\/?n|serial(?:\s*(?:no|number|num))?|service\s*tag|ser\.?\s*no)\s*[:#.\-]?\s*([A-Z0-9\-]{5,})/i))sug.serie.push(clean(m[1]));
+  if(m=l.match(/(?:model(?:o)?|mod\.?|m\/n|type|p\/n|product)\s*(?:name|no|number)?\s*[:#.\-]?\s*([A-Z0-9][A-Z0-9\-\/ ._]{2,})/i))sug.modelo.push(clean(m[1]))});
+ const toks=(txt.match(/\b[A-Z0-9]{8,20}\b/g)||[]).filter(t=>/\d/.test(t)&&/[A-Z]/.test(t));
+ toks.forEach(t=>{if(!sug.serie.includes(t))sug.serie.push(t)});
+ const f=(id,v)=>{const el=$(id);if(v&&(!el.value||el.dataset.src==="list")){el.value=v;el.dataset.src="ocr"}};
+ f("f_marca",marca);f("f_serie",sug.serie[0]);f("f_modelo",sug.modelo[0]);
+ const c=$("sug");c.innerHTML="";const add=(tag,id,v)=>{const s=document.createElement("span");s.className="chip";s.textContent=tag+": "+v;s.onclick=()=>$(id).value=v;c.appendChild(s)};
+ sug.serie.slice(0,5).forEach(v=>add("Serie","f_serie",v));[...new Set(sug.modelo)].slice(0,4).forEach(v=>add("Modelo","f_modelo",v));
+ $("ocrMsg").innerHTML=`<div class="msg ok">Lectura lista. Se rellenaron los campos vacíos; <b>verifica contra la foto</b>.</div>`;showRaw(txt)}
+/* ---------- escáner de código ---------- */
+let stream,scanning=false;
+$("scanBtn").onclick=async()=>{if(!("BarcodeDetector" in window)){alert("Este navegador no soporta escaneo de códigos. Usa Chrome en Android o escribe el código a mano.");return}
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});const v=$("vid");v.srcObject=stream;await v.play();$("scanModal").classList.remove("hide");scanning=true;
+  const det=new BarcodeDetector();(async function loop(){if(!scanning)return;try{const r=await det.detect(v);if(r.length){const v=r[0].rawValue;$("f_activo").value=v;const k=v.trim().toUpperCase();if(EQMAP[k])selectEq(k,false);stopScan();return}}catch(e){}setTimeout(loop,250)})()}
+ catch(e){alert("No se pudo abrir la cámara: "+e.message)}};
+function stopScan(){scanning=false;if(stream)stream.getTracks().forEach(t=>t.stop());$("scanModal").classList.add("hide")}
+$("scanClose").onclick=stopScan;
+/* ---------- listado de equipos ---------- */
+const fields=["activo","tipo","marca","modelo","serie","usuario","ubic","estado","obs"];
+fields.forEach(k=>$("f_"+k).addEventListener("input",ev=>{ev.target.dataset.src="user"}));
+$("f_eq").addEventListener("change",()=>{const k=$("f_eq").value.split(" — ")[0].trim().toUpperCase();if(EQMAP[k])selectEq(k,false);else if(!k)selectEq("",false)});
+async function selectEq(tag,auto){curTag=tag;const e=EQMAP[tag];
+ if(!e){$("eqInfo").innerHTML="";$("f_eq").value="";renderPhotos();return}
+ $("f_eq").value=e.t+" — "+e.n;
+ const ex=(await all()).find(r=>r.tag===tag&&r.id!==editingId);
+ if(ex&&!auto&&confirm(tag+" ya fue levantado. ¿Abrirlo para editarlo?")){loadRec(ex);return}
+ const f=(id,v)=>{const el=$(id);if(v&&(!el.value||el.dataset.src==="list")){el.value=v;el.dataset.src="list"}};
+ f("f_marca",e.m);f("f_modelo",e.mo);f("f_serie",e.s);f("f_tipo",e.n.split(/\s+#|\s+\S*-\d{4}$/)[0]);f("f_ubic",e.sede+" · "+e.ut);
+ $("eqInfo").innerHTML=`<div class="msg ${auto?"":"ok"}">${auto?"🤖 Equipo detectado en la foto: ":"✔ "}<b>${e.t}</b> · ${e.n}<br><small>${e.sede} · UT ${e.ut}${e.m?" · Lista: "+e.m+" "+e.mo+" S/N "+e.s:" · sin marca/modelo/serie en la lista"}</small>${auto?"<br><small>Si no es correcto, escribe otro arriba.</small>":""} <button class="btn sec sm" type="button" id="eqX">Quitar</button></div>`;
+ $("eqX").onclick=()=>selectEq("",false);renderPhotos()}
+async function eqProgress(){const done=new Set((await all()).map(r=>r.tag).filter(Boolean));$("eqProg").textContent=`${done.size} de ${EQUIPOS.length} levantados`}
+function loadRec(r){setTec(r.tec);showRaw(r.ocr||"");fields.forEach(k=>{$("f_"+k).value=r[k]||"";$("f_"+k).dataset.src="user"});editingId=r.id;curTag=r.tag||"";$("f_eq").value=r.tag?r.tag+" — "+(r.nombre||""):"";$("eqInfo").innerHTML="";photos=r.fotos.slice(0,4).map(b=>({blob:b,url:URL.createObjectURL(b)}));extras=r.fotos.slice(4).map(b=>({blob:b,url:URL.createObjectURL(b)}));renderPhotos();show("Form")}
+/* ---------- importar listado de equipos (xlsx SAP / json / csv) ---------- */
+async function inflateRaw(u8){const ds=new DecompressionStream("deflate-raw");const w=ds.writable.getWriter();w.write(u8);w.close();return new Uint8Array(await new Response(ds.readable).arrayBuffer())}
+async function unzip(buf){const u=new Uint8Array(buf),dv=new DataView(buf);let e=u.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error("No es un archivo .xlsx válido");
+ const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const files={},td=new TextDecoder();
+ for(let i=0;i<n;i++){const method=dv.getUint16(p+10,true),csz=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),off=dv.getUint32(p+42,true);
+  const name=td.decode(u.subarray(p+46,p+46+nl));p+=46+nl+xl+cl;
+  files[name]=async()=>{const lnl=dv.getUint16(off+26,true),lxl=dv.getUint16(off+28,true);const d=u.subarray(off+30+lnl+lxl,off+30+lnl+lxl+csz);return method===0?d:await inflateRaw(d)}}
+ return files}
+const colIdx=r=>{let n=0;for(const ch of r.replace(/\d/g,""))n=n*26+ch.charCodeAt(0)-64;return n-1};
+async function readXlsx(file){if(typeof DecompressionStream==="undefined")throw new Error("Este navegador no puede leer .xlsx. Usa el archivo equipos.json.");
+ const z=await unzip(await file.arrayBuffer()),td=new TextDecoder(),dp=new DOMParser();const xml=async n=>z[n]?dp.parseFromString(td.decode(await z[n]()),"application/xml"):null;
+ const ss=[];const sx=await xml("xl/sharedStrings.xml");if(sx)for(const si of sx.getElementsByTagName("si"))ss.push([...si.getElementsByTagName("t")].map(t=>t.textContent).join(""));
+ const wb=await xml("xl/workbook.xml"),rels=await xml("xl/_rels/workbook.xml.rels");const rel={};for(const r of rels.getElementsByTagName("Relationship"))rel[r.getAttribute("Id")]=r.getAttribute("Target");
+ const out=[];
+ for(const sh of wb.getElementsByTagName("sheet")){const name=sh.getAttribute("name");let tg=rel[sh.getAttribute("r:id")]||rel[sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id")];if(!tg)continue;tg=tg.replace(/^\/?(xl\/)?/,"xl/");
+  const doc=await xml(tg);if(!doc)continue;const rows=[];
+  for(const row of doc.getElementsByTagName("row")){const a=[];for(const c of row.getElementsByTagName("c")){const t=c.getAttribute("t"),v=c.getElementsByTagName("v")[0];let val="";
+    if(t==="s"&&v)val=ss[+v.textContent]||"";else if(t==="inlineStr")val=[...c.getElementsByTagName("t")].map(x=>x.textContent).join("");else if(v)val=v.textContent;a[colIdx(c.getAttribute("r"))]=val}rows.push(a)}
+  if(!rows.length||String((rows[0]||[])[0]||"").trim().toUpperCase()!=="TAG")continue;
+  const H=rows[0].map(h=>String(h||"").toLowerCase().replace(/[*\s]/g,""));const ix=k=>H.findIndex(h=>h===k);
+  const iT=ix("tag"),iTi=ix("tipoobjeto"),iU=ix("ut"),iN=ix("nombre"),iF=ix("fechaputaservicio")>=0?ix("fechaputaservicio"):H.findIndex(h=>h.startsWith("fecha")),iM=ix("marca"),iMo=ix("modelo"),iS=ix("serie");
+  for(const r of rows.slice(1)){const g=i=>i>=0&&r[i]!=null?String(r[i]).trim():"";const t=g(iT);if(!t)continue;
+   let f=g(iF);if(/^\d+(\.\d+)?$/.test(f)){f=new Date(Math.round((+f-25569)*864e5)).toISOString().slice(0,10)}
+   out.push({t,n:g(iN),tipo:g(iTi),ut:g(iU),m:g(iM),mo:g(iMo),s:g(iS),f,sede:name})}}
+ return out}
+function parseCsvList(txt){const L=txt.replace(/^\ufeff/,"").split(/\r?\n/).filter(Boolean);const sep=L[0].includes(";")?";":",";const sp=l=>l.split(sep).map(x=>x.replace(/^"|"$/g,"").trim());const H=sp(L[0]).map(h=>h.toLowerCase().replace(/[*\s]/g,""));const ix=k=>H.indexOf(k);
+ return L.slice(1).map(l=>{const c=sp(l),g=k=>ix(k)>=0?c[ix(k)]||"":"";return{t:g("tag"),n:g("nombre"),tipo:g("tipoobjeto"),ut:g("ut"),m:g("marca"),mo:g("modelo"),s:g("serie"),f:"",sede:g("sede")}}).filter(e=>e.t)}
+async function importList(file){const m=$("eqImpMsg");try{m.innerHTML='<div class="msg">Leyendo listado…</div>';let list;const nm=(file.name||"").toLowerCase();
+  if(nm.endsWith(".json"))list=JSON.parse(await file.text());else if(nm.endsWith(".csv"))list=parseCsvList(await file.text());else list=await readXlsx(file);
+  if(!Array.isArray(list)||!list.length||!list[0].t)throw new Error("No se encontró una hoja con la columna TAG");
+  setEquipos(list,true);m.innerHTML=`<div class="msg ok">✔ ${list.length} equipos cargados. Quedan guardados en este dispositivo (no se suben a ningún lado).</div>`}
+ catch(e){m.innerHTML='<div class="msg err">No se pudo leer el listado: '+e.message+'</div>'}}
+$("eqImp").onclick=()=>$("eqFile").click();$("eqFile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)importList(f)};
+/* ---------- guardar ---------- */
+$("saveBtn").onclick=async()=>{const m=$("saveMsg");const miss=[];
+ photos.forEach((p,i)=>{if(!p)miss.push(SLOTS[i])});
+ if(miss.length){m.innerHTML=`<div class="msg err">Faltan fotos obligatorias: ${miss.join("; ")}</div>`;return}
+ if(!curTag&&!$("f_activo").value.trim()&&!$("f_serie").value.trim()){m.innerHTML='<div class="msg err">Elige un equipo del listado o indica código de activo / serie.</div>';return}
+ const E=EQMAP[curTag]||{};const o={ocr:rawText,tec:getTec(),fecha:new Date().toISOString(),tag:curTag,nombre:E.n||"",sede:E.sede||"",ut:E.ut||"",fotos:[...photos,...extras].filter(Boolean).map(p=>p.blob)};
+ fields.forEach(k=>o[k]=$("f_"+k).value.trim());if(editingId)o.id=editingId;
+ await put(o);m.innerHTML='<div class="msg ok">✔ Equipo guardado.</div>';clearForm(false);refresh();eqProgress()};
+function clearForm(msg=true){setTec([]);showRaw("");curTag="";$("f_eq").value="";$("eqInfo").innerHTML="";photos=[null,null,null,null];extras=[];editingId=null;fields.forEach(k=>{const e=$("f_"+k);if(e.tagName==="SELECT")e.selectedIndex=0;else{e.value="";e.dataset.src=""}});$("sug").innerHTML="";$("ocrMsg").innerHTML="";if(msg)$("saveMsg").innerHTML="";renderPhotos()}
+$("clearBtn").onclick=()=>clearForm();
+async function refresh(){$("cnt").textContent=(await all()).length;eqProgress()}
+/* ---------- lista ---------- */
+async function renderList(){const q=$("q").value.toLowerCase();const rows=(await all()).reverse().filter(r=>!q||[...fields,"tag","nombre","sede"].some(k=>(r[k]||"").toLowerCase().includes(q)));
+ const el=$("list");el.innerHTML=rows.length?"":"<p><small>Sin registros.</small></p>";
+ rows.forEach(r=>{const d=document.createElement("div");d.className="item";const u=URL.createObjectURL(r.fotos[0]);
+  d.innerHTML=`<img src="${u}"><div class="t"><b>${r.tag||r.activo||"(sin TAG)"} · ${r.nombre||(r.marca+" "+r.modelo)}</b><small>S/N ${r.serie} · ${r.usuario} · ${r.ubic}</small><small>${r.estado} · ${r.fotos.length} fotos</small></div><button class="btn sec sm">Editar</button><button class="btn red sm">🗑</button>`;
+  const [be,bd]=d.querySelectorAll("button");
+  be.onclick=()=>loadRec(r);
+  bd.onclick=async()=>{if(confirm("¿Eliminar este registro?")){await del(r.id);refresh();renderList()}};el.appendChild(d)})}
+$("q").oninput=renderList;
+/* ---------- exportar ---------- */
+const HEAD=["Fecha","TAG","Nombre","Sede","UT","Código de activo","Tipo","Marca","Modelo","Número de serie","Usuario","Ubicación","Estado","Observaciones","Datos técnicos","Texto leído de la placa","Fotos"];
+const safe=s=>(s||"sin-codigo").replace(/[^\w\-]+/g,"_");
+const PN=["Vista general","Vista posterior","Vista lateral o conexiones","Placa"];
+const photoNames=(r,n)=>r.fotos.map((b,i)=>`${n}/${i<4?PN[i]:"Foto adicional "+(i-3)} ${r.tag||n}.${extOf(b)}`);
+function csvOf(rows){const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+ return "\ufeff"+[HEAD.map(q).join(";"),...rows.map((r,i)=>[r.fecha.slice(0,16).replace("T"," "),r.tag,r.nombre,r.sede,r.ut,r.activo,r.tipo,r.marca,r.modelo,r.serie,r.usuario,r.ubic,r.estado,r.obs,(r.tec||[]).map(o=>o.k+": "+o.v).join("; "),(r.ocr||"").replace(/\s*\n\s*/g," / "),photoNames(r,uname(r,rows,i)).join(" | ")].map(q).join(";"))].join("\r\n")}
+const uname=(r,rows,i)=>r.tag?safe(r.tag):safe(r.activo||r.serie)+"_"+r.id;
+function dl(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click()}
+const stamp=()=>new Date().toISOString().slice(0,10);
+$("eCsv").onclick=async()=>{const rows=await all();dl(new Blob([csvOf(rows)],{type:"text/csv;charset=utf-8"}),`levantamiento_${stamp()}.csv`)};
+$("ePend").onclick=async()=>{const done=new Set((await all()).map(r=>r.tag));const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+ const rows=EQUIPOS.filter(e=>!done.has(e.t));dl(new Blob(["\ufeff"+[["TAG","Nombre","Sede","UT","Marca","Modelo","Serie"].map(q).join(";"),...rows.map(e=>[e.t,e.n,e.sede,e.ut,e.m,e.mo,e.s].map(q).join(";"))].join("\r\n")],{type:"text/csv;charset=utf-8"}),`pendientes_${stamp()}.csv`)};
+/* ZIP mínimo (sin compresión) */
+const CRC=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return b=>{let c=~0;for(let i=0;i<b.length;i++)c=t[(c^b[i])&255]^(c>>>8);return(~c)>>>0}})();
+function zip(files){const enc=new TextEncoder();const parts=[],cd=[];let off=0;
+ for(const f of files){const n=enc.encode(f.name),crc=CRC(f.data),sz=f.data.length;
+  const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint32(14,crc,true);h.setUint32(18,sz,true);h.setUint32(22,sz,true);h.setUint16(26,n.length,true);
+  parts.push(h.buffer,n,f.data);
+  const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint32(16,crc,true);c.setUint32(20,sz,true);c.setUint32(24,sz,true);c.setUint16(28,n.length,true);c.setUint32(42,off,true);cd.push(c.buffer,n);
+  off+=30+n.length+sz}
+ let cds=0;cd.forEach(p=>cds+=p.byteLength||p.length);const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cds,true);e.setUint32(16,off,true);
+ return new Blob([...parts,...cd,e.buffer],{type:"application/zip"})}
+$("eZip").onclick=async()=>{const rows=await all();if(!rows.length){$("expMsg").innerHTML='<div class="msg err">No hay registros.</div>';return}
+ const enc=new TextEncoder();const files=[{name:"levantamiento.csv",data:enc.encode(csvOf(rows))}];
+ for(let i=0;i<rows.length;i++){const r=rows[i];const names=photoNames(r,uname(r,rows,i));for(let j=0;j<r.fotos.length;j++)files.push({name:names[j],data:new Uint8Array(await r.fotos[j].arrayBuffer())})}
+ dl(zip(files),`levantamiento_${stamp()}.zip`);$("expMsg").innerHTML=`<div class="msg ok">ZIP generado con ${rows.length} equipos.</div>`};
+/* JSON respaldo */
+const b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
+$("eJson").onclick=async()=>{const rows=await all();const out=[];for(const r of rows){const o={...r};delete o.id;o.fotos=await Promise.all(r.fotos.map(b64));out.push(o)}dl(new Blob([JSON.stringify(out)],{type:"application/json"}),`respaldo_${stamp()}.json`)};
+$("iJson").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const arr=JSON.parse(await f.text());for(const o of arr){o.fotos=await Promise.all(o.fotos.map(u=>fetch(u).then(r=>r.blob())));await put(o)}$("expMsg").innerHTML=`<div class="msg ok">Importados ${arr.length} equipos.</div>`;refresh()}catch(err){$("expMsg").innerHTML='<div class="msg err">Archivo no válido.</div>'}e.target.value=""};
+$("wipe").onclick=async()=>{if(confirm("¿Borrar TODOS los registros? Exporta antes un respaldo.")){for(const r of await all())await del(r.id);refresh()}};
+renderPhotos();
+try{setEquipos(JSON.parse(localStorage.getItem("lev_equipos")||"[]"),false)}catch(e){setEquipos([],false)}
+$("boot").style.display="none";
+try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(function(){})}catch(e){}
+</script></body></html>
