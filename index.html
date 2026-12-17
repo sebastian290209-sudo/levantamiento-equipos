@@ -36,7 +36,7 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 <noscript><div style="background:#fff3cd;padding:14px">Este visor no ejecuta JavaScript. Abre la aplicación con Chrome o Safari.</div></noscript>
 <div id="boot">⏳ Cargando… Si este mensaje no desaparece, el visor donde abriste el archivo (WhatsApp, correo, Archivos, vista previa) no ejecuta la aplicación. Ábrela desde el enlace HTTPS o con Chrome / Safari.</div>
 <script>window.addEventListener("error",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+(e.message||e)+" — toma captura y envíala para corregirlo."}});window.addEventListener("unhandledrejection",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+((e.reason&&e.reason.message)||e.reason)}});</script>
-<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v4</small></h1>
+<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v5</small></h1>
 <nav><button id="nForm" class="on">Nuevo</button><button id="nList">Registros (<span id="cnt">0</span>)</button><button id="nExp">Exportar</button></nav></header>
 <main>
 <section id="vForm">
@@ -153,49 +153,52 @@ function tecRow(k="",v=""){const d=document.createElement("div");d.className="tr
 function getTec(){return [...$("tec").children].map(d=>({k:d.children[0].value.trim(),v:d.children[1].value.trim()})).filter(o=>o.k||o.v)}
 function setTec(l){$("tec").innerHTML="";(l||[]).forEach(o=>tecRow(o.k,o.v))}
 $("tecAdd").onclick=()=>tecRow();
-function mergeTec(list){let n=0;const cur=[...$("tec").children];
- for(const [k,v] of list){const r=cur.find(d=>d.children[0].value.trim().toLowerCase()===k.toLowerCase());
+function mergeTec(list){let n=0;
+ for(const [k,v] of list){const cur=[...$("tec").children];const r=cur.find(d=>d.children[0].value.trim().toLowerCase()===k.toLowerCase());
   if(r){if(!r.children[1].value.trim()){r.children[1].value=v;n++}}else{tecRow(k,v);n++}}return n}
 const UNITNAME={V:"Voltaje",VOLT:"Voltaje",VOLTS:"Voltaje",A:"Corriente",AMP:"Corriente",AMPS:"Corriente",HZ:"Frecuencia",KW:"Potencia",HP:"Potencia",CV:"Potencia",BHP:"Potencia",KVA:"Potencia aparente",RPM:"Velocidad","R/MIN":"Velocidad","MIN-1":"Velocidad",MIN1:"Velocidad",PSI:"Presión",BAR:"Presión",GPM:"Caudal",KG:"Peso",LB:"Peso",LBS:"Peso",PH:"Fases",PHASE:"Fases",PHASES:"Fases"};
-const LABS=["VOLTAGE","VOLTAJE","VOLTS?","TENSI[OÓ]N","AMPS?","AMPERES?","CURRENT","CORRIENTE","FREQ(?:UENCY|UENCIA)?\\.?","HZ","POWER\\s?FACTOR","COS\\s?[φΦfFqQ]","P\\.?F\\.?","POWER","POTENCIA","OUTPUT","KVA","KW","BHP","HP","CV","RPM","R\\/MIN","MIN-?1","SPEED","VELOCIDAD","PHASES?","FASES?","PH","IP","INS(?:UL)?\\.?\\s?CL(?:ASS)?\\.?","INSULATION(?:\\sCLASS)?","CLASE?(?:\\sAISL\\w*)?","CLASS","DUTY","SERVICIO","FRAME","CARCASA","EFF(?:ICIENCY)?\\.?","EFIC\\w*","WEIGHT","PESO","MASS","WT\\.?","YEAR","A[ÑN]O","DATE","FECHA","MFG\\.?(?:\\sDATE)?","MFD","MANUF\\w*","SERVICE\\sFACTOR","S\\.?F\\.?","AMB(?:IENT)?\\.?(?:\\sTEMP\\.?)?","TEMP(?:ERATURE)?\\.?","ALTITUDE","ALT\\.?","BEARINGS?","BRG","NDE","PRESS(?:URE)?\\.?","PRESI[OÓ]N","MAX\\.?\\sPRESS\\w*","PSI","BAR","FLOW","CAUDAL","GPM","CAPACITY","CAPACIDAD","HEAD","TDH","IMPELLER","REFRIG\\w*","PRIMARY","SECONDARY","PRIMARIO","SECUNDARIO","HV","LV","IMPEDANCE","VECTOR\\sGROUP","COOLING","OIL","ENCL\\w*","STANDARD","STD\\.?","NORMA","ORIGIN","ORIGEN","MADE\\sIN","COUNTRY","MANUFACTURER","FABRICANTE","VOLUME","VOLUMEN","STAGES?","CONNECTION","CONEXI[OÓ]N","A[ÑN]O\\sDE\\s[A-Za-zÁ-ú]+","FECHA\\sDE\\s[A-Za-zÁ-ú]+","GRUPO\\sDE\\sCONEXI[OÓ]N","TENSI[OÓ]N\\s(?:PRIMARIA|SECUNDARIA)","PESO\\sTOTAL","MAX(?:IMUM)?\\.?\\s(?:WORKING\\s)?PRESS\\w*","DESIGN\\sPRESS\\w*","FLA","LRA","RLA","MCA","MOCP","CHARGE","MANUFACTURED","ACEITE","ENFRIAMIENTO","MOTOR","V","A","KG","LBS?"];
+const LABS=["VOLTAGE","VOLTAJE","VOLTS?","TENSI[OÓ]N","AMPS?","AMPERES?","CURRENT","CORRIENTE","FREQ(?:UENCY|UENCIA)?\\.?","FRECUENCIA","FREC\\.?","HZ","POWER\\s?FACTOR","COS\\s?[φΦfFqQ]","P\\.?F\\.?","POWER","POTENCIA","OUTPUT","KVA","KW","BHP","HP","CV","RPM","R\\/MIN","MIN-?1","SPEED","VELOCIDAD","PHASES?","FASES?","PH","IP","INS(?:UL)?\\.?\\s?CL(?:ASS)?\\.?","INSULATION(?:\\sCLASS)?","CLASE?(?:\\sAISL\\w*)?","CLASS","DUTY","SERVICIO","FRAME","CARCASA","EFF(?:ICIENCY)?\\.?","EFIC\\w*","WEIGHT","PESO","MASS","WT\\.?","YEAR","A[ÑN]O","DATE","FECHA","MFG\\.?(?:\\sDATE)?","MFD","MANUF\\w*","SERVICE\\sFACTOR","S\\.?F\\.?","AMB(?:IENT)?\\.?(?:\\sTEMP\\.?)?","TEMP(?:ERATURE)?\\.?","ALTITUDE","ALT\\.?","BEARINGS?","BRG","NDE","PRESS(?:URE)?\\.?","PRESI[OÓ]N","MAX\\.?\\sPRESS\\w*","PSI","BAR","FLOW","CAUDAL","GPM","CAPACITY","CAPACIDAD","HEAD","TDH","IMPELLER","REFRIG\\w*","PRIMARY","SECONDARY","PRIMARIO","SECUNDARIO","HV","LV","IMPEDANCE","VECTOR\\sGROUP","COOLING","OIL","ENCL\\w*","STANDARD","STD\\.?","NORMA","ORIGIN","ORIGEN","MADE\\sIN","COUNTRY","MANUFACTURER","FABRICANTE","VOLUME","VOLUMEN","STAGES?","CONNECTION","CONEXI[OÓ]N","A[ÑN]O\\sDE\\s[A-Za-zÁ-ú]+","FECHA\\sDE\\s[A-Za-zÁ-ú]+","GRUPO\\sDE\\sCONEXI[OÓ]N","TENSI[OÓ]N\\s(?:PRIMARIA|SECUNDARIA)","PESO\\sTOTAL","MAX(?:IMUM)?\\.?\\s(?:WORKING\\s)?PRESS\\w*","DESIGN\\sPRESS\\w*","FLA","LRA","RLA","MCA","MOCP","CHARGE","MANUFACTURED","ACEITE","ENFRIAMIENTO","V","A","KG","LBS?"];
 const STOPS=["SERIE","SERIAL(?:\\s?(?:NO|NUM\\w*|NUMBER))?\\.?","SER\\.?\\s?NO\\.?","S\\/N","MODEL(?:O)?","MOD\\.?","TYPE","TIPO","P\\/N","PART\\sNO\\.?","TAG","ORDER","CAT\\.?\\s?NO\\.?","BRAND","MARCA"];
 const LABRE0=new RegExp("(^|[^A-Za-zÁ-ú0-9])((?:"+[...LABS].sort((x,y)=>y.length-x.length).join("|")+")|(?:"+STOPS.join("|")+"))(?![A-Za-zÁ-ú])","gi");
 const labMatches=l=>[...l.matchAll(LABRE0)].map(m=>({index:m.index+m[1].length,1:m[2]}));
 const STOPRE=new RegExp("^(?:"+STOPS.join("|")+")$","i");
 const NUM="\\d+(?:[.,]\\d+)?(?:\\s?[\\/\\-–Y~Δ]\\s?\\d+(?:[.,]\\d+)?)*";
 function normPlate(t){return t.replace(/[|¦]/g," ").replace(/[‘’´`]/g,"'").replace(/Ф|ф/g,"φ").replace(/(\d)[ \t]?H[2Zz]\b/g,"$1 Hz").replace(/\brnin\b/gi,"min").replace(/(\d)[ \t]*[kK][wW]\b/g,"$1 kW").replace(/\bDUTY(S\d)\b/gi,"DUTY $1").replace(/\bINS\.?[ \t]?CL[ \t]?([A-H])\b/gi,"INS CL $1").replace(/\b(CLASS|CLASE)([A-H])\b/gi,"$1 $2").replace(/[ \t]+/g," ")}
+const _nums=v=>(v.match(/\d+(?:[.,]\d+)?/g)||[]).map(x=>parseFloat(x.replace(",",".")));
+const _inr=(v,a,b)=>{const n=_nums(v);return n.length>0&&n.every(x=>x>=a&&x<=b)};
+const VALID=[[/^(V|VOLTS?|VOLTAGE|VOLTAJE|TENSI[OÓ]N.*)$/,v=>_inr(v,6,100000)],[/^(A|AMPS?|AMPERES?|CURRENT|CORRIENTE|FLA|LRA|RLA|MCA|MOCP)$/,v=>_inr(v,0.05,20000)],
+ [/^(HZ|FREQ.*)$/,v=>_inr(v,16,400)],[/^(KW|HP|CV|BHP|KVA|POWER|POTENCIA|OUTPUT)$/,v=>_inr(v,0.05,100000)],[/^(RPM|R\/MIN|MIN-?1|SPEED|VELOCIDAD)$/,v=>_inr(v,50,60000)],
+ [/^(PH|PHASES?|FASES?)$/,v=>/^[1-3]$/.test(v.trim())],[/^IP$/,v=>/^[0-6]\d$/.test(v.trim())],[/^(INS.*|CLASS|CLASE.*|INSULATION.*)$/,v=>/^[ABEFH]$/i.test(v.trim()),true],
+ [/^(COS.*|PF|POWER FACTOR)$/,v=>_inr(v,0.1,1)],[/^(EFF.*|EFIC.*)$/,v=>_inr(v,10,100)],[/^(SF|SERVICE FACTOR)$/,v=>_inr(v,0.9,2)],
+ [/^(WEIGHT|PESO.*|MASS|WT|KG|LBS?)$/,v=>_inr(v,0.1,300000)],[/^(YEAR|A[ÑN]O.*|DATE|FECHA.*|MFG.*|MFD|MANUF.*)$/,v=>/\b(19[5-9]\d|20[0-3]\d)\b/.test(v)],
+ [/^(DUTY|SERVICIO)$/,v=>/^(S\d{1,2}|CONT\.?|CONTINUOUS)$/i.test(v.trim()),true],[/^(FRAME|CARCASA)$/,v=>/^[0-9A-Z\-]{2,8}$/i.test(v.trim())&&/\d/.test(v),true],
+ [/^(PSI|BAR|PRESS.*|PRESI.*|MAX.*PRESS.*|DESIGN PRESS.*)$/,v=>_inr(v,0.05,100000)],[/^(FLOW|CAUDAL|GPM|CAPACITY|CAPACIDAD|HEAD|TDH)$/,v=>_inr(v,0.1,1000000)]];
+const _UN="(?:kg|lbs?|mm|cm|m|in|ft|psig|psi|bar|kpa|mpa|gpm|l|%|°?\\s?[CF]|v|a|hz|kw|hp|kva|rpm|ohm|min|s|h)";
+const NUMV=new RegExp("^\\d[\\d.,\\/\\-–]*(?:\\s?"+_UN+")?$","i"),CODEV=/^[A-Za-z]{1,6}[\- ]?\d[\w\-\/. ]{0,14}$/;
+function tecOk(key,val){val=val.trim();if(!val||val.length>26)return false;if(!/^[A-Za-z0-9.,\/\-–°%φ+ ]+$/.test(val))return false;
+ const K=key.toUpperCase().replace(/[.:]/g,"").replace(/\s+/g," ").trim();
+ for(const [re,f,code] of VALID)if(re.test(K))return f(val)&&(code||NUMV.test(val));return NUMV.test(val)||CODEV.test(val)}
+// Extracción ESTRICTA: solo pares etiqueta/valor realmente escritos en el texto, con valor plausible. La etiqueta se guarda como aparece.
 function extractTec(txt){const out=[];const seen=new Set();
- const push=(k,v)=>{k=k.replace(/[\s:=.\-–]+$/,"").replace(/\s+/g," ").trim();v=v.replace(/^[\s:=.\-–]+|[\s,;:.]+$/g,"").trim();if(!k||!v||v.length>32||!/[A-Za-z0-9]/.test(v))return;
-  const id=k.toLowerCase()+"|"+v.toLowerCase();if(seen.has(id))return;seen.add(id);
-  let kk=k,n=2;while(out.some(o=>o[0]===kk)){kk=k+" ("+n+")";n++}out.push([kk,v])};
- const lines=normPlate(txt).split(/\n/).map(l=>l.trim()).filter(l=>l.length>1);
- const UNITW=/^(kg|lbs?|m|mm|cm|in|ft|psi|psig|bar|gpm|l|min|s|h|ohm|ma|kpa|mpa|v|a|hz|kw|hp|kva|rpm|m3\/h|l\/s|l\/min)$/i;
+ const push=(k,v)=>{k=k.replace(/[\s:=.\-–]+$/,"").replace(/\s+/g," ").trim();v=v.replace(/^[\s:=.\-–]+|[\s,;:.]+$/g,"").trim();if(!k||!v||k.length>26)return;if(!tecOk(k,v))return;
+  const id=k.toLowerCase()+"|"+v.toLowerCase();if(seen.has(id))return;seen.add(id);out.push([k,v])};
+ const NE=new RegExp("("+NUM+")\\s?$");
  const cutVal=t=>{const tk=t.trim().split(/\s+/).filter(Boolean);if(!tk.length)return["",""];const take=[tk[0]];let i=1;
-  for(;i<tk.length;i++){const w=tk[i];if(/\d/.test(w)||UNITW.test(w)||/^[%°Ω]/.test(w))take.push(w);else break}
+  for(;i<tk.length;i++){const w=tk[i];if(/^\d[\d.,\/\-–]*$/.test(w)||/^(kg|lbs?|mm|in|ft|psig|psi|bar|gpm|%|°C|ohm|kpa|mpa)$/i.test(w))take.push(w);else break}
   return [take.join(" "),tk.slice(i).join(" ")]};
- for(const line of lines){
-  const ms=labMatches(line);if(!ms.length)ms.length=0;
+ const lines=normPlate(txt).split(/\n/).map(l=>l.trim()).filter(l=>l.length>1);
+ for(const line of lines){const ms=labMatches(line);if(!ms.length)continue;
   const segs=[];let pos=0;for(const m of ms){segs.push(line.slice(pos,m.index));pos=m.index+m[1].length}segs.push(line.slice(pos));
-  const consumed=new Array(segs.length).fill(false);const NE=new RegExp("("+NUM+")\\s?$");let prev=null;
+  const consumed=new Array(segs.length).fill(false);let prev=null;
   for(let k=0;k<ms.length;k++){const label=ms[k][1].trim();if(STOPRE.test(label)){prev=null;continue}
-   const U=UNITNAME[label.toUpperCase().replace(/[^A-Z\/0-9\-]/g,"")];const segB=segs[k],segA=segs[k+1].replace(/^[\s:=.\-–]+/,"");
+   const U=!!UNITNAME[label.toUpperCase().replace(/[^A-Z\/0-9\-]/g,"")];const segB=segs[k],segA=segs[k+1].replace(/^[\s:=.\-–]+/,"");
    if(U){const nb=segB.match(NE);
-    if(!consumed[k]&&nb){push(U,nb[1]+" "+label);consumed[k]=true;prev=null;continue}
-    if(consumed[k]&&prev&&!prev.unit&&/\d$/.test(prev.v)){const o=out.find(x=>x[0]===prev.key);if(o){o[1]+=" "+label;prev=null;continue}}}
-   if(label.length<=2&&!/^\d/.test(segA.trim()))continue;
+    if(!consumed[k]&&nb){push(label,nb[1]);consumed[k]=true;prev=null;continue}
+    if(consumed[k]&&prev&&!prev.unit&&/\d$/.test(prev.v)){const o=out.find(x=>x[0]===prev.key&&x[1]===prev.v);if(o){const idx=out.indexOf(o);out.splice(idx,1);seen.delete(o[0].toLowerCase()+"|"+o[1].toLowerCase());push(prev.key,prev.v+" "+label);prev=null;continue}}}
+   if(label.length<=2&&!/^\d/.test(segA.trim())){prev=null;continue}
    const [v,rest]=cutVal(segA);if(!v){prev=null;continue}
-   const key=U?label+" ("+U+")":label;push(key,v);prev={key:out.find(x=>x[0]===key||x[0].startsWith(key+" ("))?.[0]||key,v,unit:!!U};if(!rest)consumed[k+1]=true;
-   if(rest){const re=/([A-Za-zÁ-ú][A-Za-zÁ-ú.\/%φ]{2,}(?:\s[A-Za-zÁ-ú.]{2,})?)\s*[:=]?\s*(\d[\d.,\/\-–]*(?:\s?(?:kg|lbs?|mm|in|ft|psig|psi|bar|gpm|%|°C|Hz|kW|HP|rpm|V|A|m))?)/g;let mm;while((mm=re.exec(rest))&&!STOPRE.test(mm[1].trim()))push(mm[1],mm[2])}}
- // 2) "Etiqueta: valor" genérico (cualquier texto)
-  const g=line.match(/^([A-Za-zÁ-ú][A-Za-zÁ-ú .\/()%φ-]{2,28}?)\s*[:=]\s*(\S.{0,30})$/);
-  if(g&&!STOPRE.test(g[1].trim())&&!/serial|serie|s\/n|model|type|tag/i.test(g[1])&&!out.some(o=>o[0].toLowerCase()===g[1].trim().toLowerCase()))push(g[1],g[2]);
-  // 3) etiqueta + valor con unidad pegada, sin etiqueta conocida: "Weight 120kg" ya cubierto; "Frame 160M"
-  const g2=line.match(/^([A-Za-zÁ-ú][A-Za-zÁ-ú .\/%φ-]{2,20}?)\s+(\d[\d.,\/\-–]*\s?[A-Za-z%°Ω³²\/]{0,6})$/);
-  if(g2&&!out.some(o=>o[0].toLowerCase()===g2[1].trim().toLowerCase())&&!out.some(o=>o[1].includes(g2[2].trim()))&&!STOPRE.test(g2[1].trim())&&!/serial|serie|s\/n|model|type|tag/i.test(g2[1]))push(g2[1],g2[2])}
- // 4) valores sueltos reconocibles
- const T=normPlate(txt);const has=v=>out.some(o=>o[1].replace(/\s/g,"").toLowerCase().includes(v.replace(/\s/g,"").toLowerCase()));
- for(const [k,re] of [["Grado de protección",/\bIP\s?\d{2}\b/i],["Refrigerante",/\bR-?\d{2,3}[A-Z]?\b/],["Clase de aislamiento",/\bINS(?:UL)?\.?\s?CL(?:ASS)?\.?\s?([A-H])\b/i],["Servicio",/\bS[1-9]\b/]]){const m=T.match(re);if(m&&!has(m[1]||m[0]))push(k,(m[1]||m[0]).toUpperCase())}
- return out.slice(0,60)}
+   const before=out.length;push(label,v);prev=out.length>before?{key:label.replace(/\s+/g," ").trim(),v,unit:U}:null;if(!rest)consumed[k+1]=true}}
+ return out.slice(0,40)}
 let lastIn=null;document.addEventListener("focusin",e=>{if(e.target.matches("#vForm input")&&e.target.id!=="f_eq")lastIn=e.target});
 let rawText="";
 function showRaw(t){rawText=t;const box=$("rawBox");if(!t){box.innerHTML="";return}
@@ -258,8 +261,8 @@ async function runOCR_(blob,idx){const m=$("ocrMsg");const plate=idx===3;let sta
   stage="iniciando el motor OCR ("+(tessLocal?"archivos locales":"CDN")+")";
   try{worker=await Tesseract.createWorker("eng",1,tessLocal?{workerPath:TESS_LOCAL+"worker.min.js",corePath:TESS_LOCAL,langPath:TESS_LOCAL,gzip:true}:{})}
   catch(e1){if(!tessLocal)throw e1;stage="el motor local falló ("+emsg(e1)+"); probando por internet";say("Reintentando por internet…");worker=await Tesseract.createWorker("eng",1,{})}
-  stage="preparando la imagen (contraste y tamaño)";const im=await decodeSmall(blob,3000);const texts=[],errs=[];let step=0;const sp=async(...a)=>{try{return await prep(...a)}catch(e){errs.push("imagen: "+emsg(e));return [blob,blob]}};
-  const pass=async(img,psm,label)=>{step++;stage="leyendo la imagen, "+label;say(`${label} (pasada ${step})…`);try{await worker.setParameters({tessedit_pageseg_mode:String(psm),preserve_interword_spaces:"1"});const r=await worker.recognize(img);texts.push(r.data.text);return r.data.text}catch(e){errs.push(label+": "+emsg(e));return ""}};
+  stage="preparando la imagen (contraste y tamaño)";const im=await decodeSmall(blob,3000);const texts=[],errs=[],passes=[];let step=0;const sp=async(...a)=>{try{return await prep(...a)}catch(e){errs.push("imagen: "+emsg(e));return [blob,blob]}};
+  const pass=async(img,psm,label)=>{step++;stage="leyendo la imagen, "+label;say(`${label} (pasada ${step})…`);try{await worker.setParameters({tessedit_pageseg_mode:String(psm),preserve_interword_spaces:"1"});const r=await worker.recognize(img);texts.push(r.data.text);passes.push({text:r.data.text,words:r.data.words||[]});return r.data.text}catch(e){errs.push(label+": "+emsg(e));return ""}};
   if(!plate){const [g]=await sp(im,2400);const t=await pass(g,6,"Leyendo foto");await worker.terminate();worker=null;if(!texts.length&&errs.length)throw new Error(errs[0]);
    const found=detectTag(t);if(found&&!curTag)selectEq(found,true);else m.innerHTML=curTag?"":'<div class="msg ok">Foto 1 leída. No se detectó un TAG: elige el equipo en la lista.</div>';return}
   let [g,b]=await sp(im,3000,0);
@@ -270,27 +273,31 @@ async function runOCR_(blob,idx){const m=$("ocrMsg");const plate=idx===3;let sta
   const all_=mergeLines(texts);
   const found=detectTag(all_);if(found&&!curTag)selectEq(found,true);
   parsePlate(all_);
-  const base=k=>{const m=k.match(/\(([^)\d][^)]*)\)\s*$/);return (m?m[1]:k).replace(/\s*\(\d+\)$/,"").toLowerCase().replace(/[^a-záéíóúñ0-9]/g,"")};
-  const fin=[];for(const t of texts){const ex=extractTec(t);const have=new Set(fin.map(o=>base(o[0])));const firstPass=!fin.length;for(const o of ex){if(firstPass||!have.has(base(o[0])))fin.push(o)}}
-  if(!fin.length)for(const o of extractTec(all_))fin.push(o);
+  // consenso: un dato solo se agrega si se leyó en 2 o más pasadas con buena confianza (o una sola con confianza muy alta)
+  const nw=x=>String(x).toLowerCase().replace(/[^a-z0-9]/g,"");const cons=new Map();
+  for(const ps of passes){const cm=new Map();for(const w of ps.words){const k=nw(w.text);if(k&&(cm.get(k)||0)<w.confidence)cm.set(k,w.confidence)}
+   const here=new Set();for(const [k,v] of extractTec(ps.text)){const id=nw(k)+"|"+nw(v);if(here.has(id))continue;here.add(id);
+    const known=(k+" "+v).split(/\s+/).map(nw).filter(Boolean).map(t=>cm.has(t)?cm.get(t):null).filter(c=>c!=null);const mc=known.length?Math.min(...known):null;
+    const e=cons.get(id)||{k,v,n:0,mc:-1};e.n++;if(mc!=null)e.mc=Math.max(e.mc,mc);cons.set(id,e)}}
+  const fin=[];for(const e of cons.values())if((e.n>=2&&(e.mc<0||e.mc>=60))||e.mc>=88)fin.push([e.k,e.v]);
   const n=mergeTec(fin);
   $("ocrMsg").insertAdjacentHTML("afterbegin",`<div class="msg ok">⚙ ${n} datos técnicos agregados desde la placa. Revisa abajo y completa lo que falte tocando el texto leído.</div>${errs.length?`<div class="msg err">Algunas pasadas fallaron (${errs.length}): ${errs[0].replace(/</g,"&lt;")}</div>`:""}`)}
  catch(e){if(worker)try{await worker.terminate()}catch(_){};m.innerHTML='<div class="msg err"><b>No se pudo leer la foto.</b> Paso: '+stage+'.<br>Detalle: '+emsg(e).replace(/</g,"&lt;")+'<br>Escribe o elige los datos manualmente; la foto queda guardada igual. Envíame una captura de este mensaje para corregirlo.</div>'}}
 function detectTag(txt){const t=txt.toUpperCase().replace(/[‐‑–—_ ]/g,"-").replace(/-+/g,"-");const m=t.match(/[A-Z]{2,5}-?\d{3,4}/g)||[];
  for(const x of m){const k=x.includes("-")?x:x.replace(/^([A-Z]+)(\d+)$/,"$1-$2");if(EQMAP[k])return k}return""}
-const BRANDS=["Dell","HP","Hewlett","Lenovo","Asus","Acer","Apple","Samsung","LG","Epson","Cisco","Canon","Brother","Toshiba","MSI","Huawei","Xerox","Ricoh","Kyocera"];
+const BRANDS=["Dell","Hewlett","Lenovo","Asus","Acer","Apple","Samsung","LG","Epson","Cisco","Canon","Brother","Toshiba","MSI","Huawei","Xerox","Ricoh","Kyocera","WEG","Siemens","ABB","Baldor","Leeson","Marathon","Grundfos","Armstrong","York","Carrier","Trane","Daikin","Schneider","Hitachi","Mitsubishi","Bosch","Danfoss","Franklin","Pedrollo","Lowara","Ebara","Goulds","Hyundai","Glaciar","Climatec"];
 function parsePlate(txt){const lines=txt.split(/\n/).map(s=>s.trim()).filter(Boolean);const sug={serie:[],modelo:[]};let marca="";
- for(const b of BRANDS)if(new RegExp(b,"i").test(txt)){marca=b==="Hewlett"?"HP":b;break}
+ for(const b of BRANDS)if(new RegExp("\\b"+b+"\\b","i").test(txt)){marca=b==="Hewlett"?"HP":b;break}
  const clean=s=>s.replace(/^[\s:#.\-]+|[\s]+$/g,"");
  lines.forEach(l=>{let m;
   if(m=l.match(/(?:s\/?n|serial(?:\s*(?:no|number|num))?|service\s*tag|ser\.?\s*no)\s*[:#.\-]?\s*([A-Z0-9\-]{5,})/i))sug.serie.push(clean(m[1]));
-  if(m=l.match(/(?:model(?:o)?|mod\.?|m\/n|type|p\/n|product)\s*(?:name|no|number)?\s*[:#.\-]?\s*([A-Z0-9][A-Z0-9\-\/ ._]{2,})/i))sug.modelo.push(clean(m[1]))});
+  if(m=l.match(/(?:model(?:o)?|mod\.?|m\/n|type|p\/n|product)\s*(?:name|no|number)?\s*[:#.\-]?\s*([A-Z0-9][A-Z0-9\-\/._]{2,24})(?![A-Z0-9])/i))sug.modelo.push(clean(m[1]))});
  const toks=(txt.match(/\b[A-Z0-9]{8,20}\b/g)||[]).filter(t=>/\d/.test(t)&&/[A-Z]/.test(t));
- toks.forEach(t=>{if(!sug.serie.includes(t))sug.serie.push(t)});
+ const loose=[];toks.forEach(t=>{if(!sug.serie.includes(t))loose.push(t)});
  const f=(id,v)=>{const el=$(id);if(v&&(!el.value||el.dataset.src==="list")){el.value=v;el.dataset.src="ocr"}};
  f("f_marca",marca);f("f_serie",sug.serie[0]);f("f_modelo",sug.modelo[0]);
  const c=$("sug");c.innerHTML="";const add=(tag,id,v)=>{const s=document.createElement("span");s.className="chip";s.textContent=tag+": "+v;s.onclick=()=>$(id).value=v;c.appendChild(s)};
- sug.serie.slice(0,5).forEach(v=>add("Serie","f_serie",v));[...new Set(sug.modelo)].slice(0,4).forEach(v=>add("Modelo","f_modelo",v));
+ sug.serie.concat(loose).slice(0,6).forEach(v=>add("Serie","f_serie",v));[...new Set(sug.modelo)].slice(0,4).forEach(v=>add("Modelo","f_modelo",v));
  $("ocrMsg").innerHTML=`<div class="msg ok">Lectura lista. Se rellenaron los campos vacíos; <b>verifica contra la foto</b>.</div>`;showRaw(txt)}
 /* ---------- escáner de código ---------- */
 let stream,scanning=false;
