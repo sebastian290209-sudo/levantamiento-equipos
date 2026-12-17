@@ -36,7 +36,7 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 <noscript><div style="background:#fff3cd;padding:14px">Este visor no ejecuta JavaScript. Abre la aplicación con Chrome o Safari.</div></noscript>
 <div id="boot">⏳ Cargando… Si este mensaje no desaparece, el visor donde abriste el archivo (WhatsApp, correo, Archivos, vista previa) no ejecuta la aplicación. Ábrela desde el enlace HTTPS o con Chrome / Safari.</div>
 <script>window.addEventListener("error",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+(e.message||e)+" — toma captura y envíala para corregirlo."}});window.addEventListener("unhandledrejection",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+((e.reason&&e.reason.message)||e.reason)}});</script>
-<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v7</small></h1>
+<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v8</small></h1>
 <nav><button id="nForm" class="on">Nuevo</button><button id="nList">Registros (<span id="cnt">0</span>)</button><button id="nExp">Exportar</button></nav></header>
 <main>
 <section id="vForm">
@@ -308,7 +308,7 @@ let ocrChain=Promise.resolve();function runOCR(b,i,region){ocrChain=ocrChain.the
 function goodLines(passes){const seen=new Set(),out=[];for(const ps of passes)for(const l of ps.lines||[]){const hasNum=l.words.some(w=>w.c>=68&&/\d/.test(w.t));
   const ws=l.words.filter(w=>{const a=w.t.replace(/[^A-Za-z0-9@ÁÉÍÓÚÑáéíóúñ]/g,"");return w.c>=68&&a.length>=(hasNum?1:2)});if(!ws.length)continue;
   const txt=ws.map(w=>w.t).join(" ");if(!/[A-Za-z0-9ÁÉÍÓÚÑáéíóúñ]{3,}/.test(txt)&&!/\d/.test(txt))continue;const key=txt.toLowerCase().replace(/[^a-z0-9]/g,"");if(key.length<4||seen.has(key))continue;seen.add(key);out.push([txt,key])}return out.filter(([t,k],i)=>!out.some(([t2,k2],j)=>j!==i&&k2.length>k.length&&k2.includes(k))).map(x=>x[0]).join("\n")}
-const EQW=/^(TRANSFORMADOR|MOTOR|BOMBA|COMPRESOR|GENERADOR|CHILLER|VENTILADOR|TABLERO|INTERRUPTOR|REGULADOR|CALDERA|ARRANCADOR|VARIADOR|UPS|PLANTA|ENFRIADOR|ELECTROBOMBA|MOTOBOMBA|MOTORREDUCTOR|REDUCTOR)\b/i;
+const EQW=/^(TRANSFORMADOR|SECADOR|COMPRESSED AIR|AIRE ACONDICIONADO|TANQUE|ENVOLVENTE|GABINETE|MOTOR|BOMBA|COMPRESOR|GENERADOR|CHILLER|VENTILADOR|TABLERO|INTERRUPTOR|REGULADOR|CALDERA|ARRANCADOR|VARIADOR|UPS|PLANTA|ENFRIADOR|ELECTROBOMBA|MOTOBOMBA|MOTORREDUCTOR|REDUCTOR)\b/i;
 function describeFromGood(g){for(const l of g.split(/\n/)){const t=l.replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ0-9 \-\/]/g,"").trim();if(EQW.test(t)&&t.split(/\s+/).length<=7&&t.length<=60)return t.toUpperCase()}return ""}
 function describeEquip(passes){for(const ps of passes)for(const l of ps.lines||[]){const ws=l.words;if(ws.length<1||ws.length>7)continue;const txt=ws.map(w=>w.t).join(" ").replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ0-9 \-\/]/g,"").trim();if(EQW.test(txt)&&ws.every(w=>w.c>=70)&&txt.length<=60)return txt.toUpperCase()}return ""}
 let ocrWorker=null,ocrProg=null;
@@ -327,30 +327,51 @@ function collectTec(passes){const nw=x=>String(x).toLowerCase().replace(/[^a-z0-
  const canon=k=>{const K=k.toUpperCase();return /^(HZ|FREC|FREQ)/.test(K)?"f":/^(V|VOLT|TENSI)/.test(K)?"v":/^(A|AMP|CORR|CURR)/.test(K)?"i":/^(KW|HP|CV|KVA|POT|POWER)/.test(K)?"p":/^(KG|LB|PESO|WEIGHT)/.test(K)?"w":/^(RPM|SPEED|VELOC)/.test(K)?"n":null};
  const num=v=>(v.match(/\d+(?:[.,]\d+)?/)||[""])[0];
  return fin.filter(([k,v],i)=>{const c=canon(k);if(!c||k.length>3)return true;return !fin.some(([k2,v2],j)=>j!==i&&k2.length>3&&canon(k2)===c&&num(v2)===num(v))})}
+// Lector principal: PP-OCRv4 (ocr/pp.js). Devuelve una "pasada" compatible con el resto del código.
+let ppFail=false;
+async function ppPass(im,say,long){if(!window.PP)await loadScript(PP_BASE+"pp.js");if(!window.PP)throw new Error("no cargó pp.js");
+ const lines=await PP.run(im,{long:long||1920,prog:t=>say(t)});const rows=PP.rows(lines);const cm=c=>Math.max(0,Math.min(100,(c-.5)*200));
+ const words=[],ls=[];rows.forEach(r=>{const ws=r.text.split(/\s+/).filter(Boolean).map(t=>({t,c:cm(r.conf)}));ls.push({words:ws});ws.forEach(w=>words.push({text:w.t,confidence:w.c}))});
+ return {text:rows.map(r=>r.text).join("\n"),words,lines:ls,pp:true,rot:lines.rot||0,rows:rows.map(r=>({text:r.text,conf:r.conf}))}}
+const PP_BASE=new URL("ocr/",location.href).href;
+function ppPrefetch(){if(location.protocol==="file:"||!navigator.onLine||!("caches" in window))return;
+ ["ort.min.js","ort-wasm-simd-threaded.mjs","ort-wasm-simd-threaded.wasm","det.onnx","rec.onnx","keys.txt","pp.js"].reduce((p,f)=>p.then(()=>fetch(PP_BASE+f).then(r=>r.arrayBuffer()).catch(()=>{})),Promise.resolve())}
+setTimeout(ppPrefetch,6000);
 async function runOCR_(blob,idx,region){const m=$("ocrMsg");const plate=idx===3;let stage="iniciando";const t0=Date.now();const emsg=e=>String((e&&(e.message||e.stack))||e).slice(0,300);const say=t=>m.innerHTML='<div class="msg">🔎 '+t+'</div>';
- say("Preparando lectura… (la primera vez carga el motor OCR)");stage="cargando el motor (tesseract.min.js)";
- try{await loadTess();stage="iniciando el motor OCR ("+(tessLocal?"archivos locales":"CDN")+")";const worker=await getWorker();
-  stage="preparando la imagen";let im=await decodeSmall(blob,plate&&region?4800:2600);
-  if(plate&&region){const sx=Math.round(region.x0*im.width),sy=Math.round(region.y0*im.height),sw=Math.max(16,Math.round((region.x1-region.x0)*im.width)),sh=Math.max(16,Math.round((region.y1-region.y0)*im.height));const cc=document.createElement("canvas");cc.width=sw;cc.height=sh;cc.getContext("2d").drawImage(im,sx,sy,sw,sh,0,0,sw,sh);im=cc}const passes=[],errs=[];let step=0;
-  const run=async(img,psm,label)=>{step++;stage="leyendo la imagen, "+label;const base=`${label} (paso ${step})`;say(base+"…");ocrProg=p=>say(base+" "+Math.round(p*100)+"%");
-   try{await worker.setParameters({tessedit_pageseg_mode:String(psm),preserve_interword_spaces:"1"});const r=await worker.recognize(img);passes.push({text:r.data.text,words:r.data.words||[],lines:(r.data.lines||[]).map(l=>({words:(l.words||[]).map(w=>({t:w.text,c:w.confidence}))}))})}catch(e){errs.push(label+": "+emsg(e));throw e}finally{ocrProg=null}};
-  const img=async(long,rot,mode)=>{try{return await prep(im,long,rot,mode)}catch(e){errs.push("imagen: "+emsg(e));return blob}};
-  if(!plate){await run(await img(2000,0,"gray"),6,"Foto 1");const t=passes[0].text;const found=detectTag(t);if(found&&!curTag)selectEq(found,true);else m.innerHTML=curTag?"":'<div class="msg ok">Foto 1 leída. No se detectó un TAG: elige el equipo en la lista.</div>';return}
-  const L1=region?2800:2000;
-  await run(await img(L1,0,"flat"),6,"Placa");let fin=collectTec(passes);
-  if(fin.length<6||collectTec.dropped>0){await run(await img(region?3000:2600,0,"bin"),11,"Placa, segunda pasada");fin=collectTec(passes)}
-  if(fin.length<3){await run(await img(L1,0,"gray"),6,"Placa, tercera pasada");fin=collectTec(passes)}
-  if(fin.length<3&&wordsOf(mergeLines(passes.map(p=>p.text)))<15){for(const rot of [90,270]){await run(await img(L1,rot,"flat"),6,"Girando "+rot+"°");fin=collectTec(passes);if(fin.length>=3)break}}
+ say("Preparando lectura… (la primera vez carga el motor OCR)");
+ try{stage="preparando la imagen";let im=await decodeSmall(blob,plate&&region?4800:4000);
+  if(plate&&region){const sx=Math.round(region.x0*im.width),sy=Math.round(region.y0*im.height),sw=Math.max(16,Math.round((region.x1-region.x0)*im.width)),sh=Math.max(16,Math.round((region.y1-region.y0)*im.height));const cc=document.createElement("canvas");cc.width=sw;cc.height=sh;cc.getContext("2d").drawImage(im,sx,sy,sw,sh,0,0,sw,sh);im=cc}
+  const passes=[],errs=[];let step=0,pp=null;
+  if(!ppFail){stage="motor de lectura (PP-OCR)";try{pp=await ppPass(im,say,plate&&!region?3200:2400)}catch(e){errs.push("PP-OCR: "+emsg(e));
+   if(!/cargar|fetch|network|load/i.test(emsg(e))){try{say("Reintentando con menos memoria…");pp=await ppPass(im,say,1600)}catch(e2){errs.push("PP-OCR(2): "+emsg(e2))}}
+   if(!pp&&(!navigator.onLine||/cargar|fetch|network|load/i.test(emsg(e))))ppFail=true}}
+  if(pp){passes.push(pp)}
+  else{ // respaldo: Tesseract
+   stage="cargando el motor (tesseract.min.js)";await loadTess();stage="iniciando el motor OCR ("+(tessLocal?"archivos locales":"CDN")+")";const worker=await getWorker();stage="preparando la imagen";
+   if(Math.max(im.width,im.height)>2800){const k=2800/Math.max(im.width,im.height);const c2=document.createElement("canvas");c2.width=Math.round(im.width*k);c2.height=Math.round(im.height*k);c2.getContext("2d").drawImage(im,0,0,c2.width,c2.height);im=c2}
+   const run=async(img,psm,label)=>{step++;stage="leyendo la imagen, "+label;const base=`${label} (paso ${step})`;say(base+"…");ocrProg=p=>say(base+" "+Math.round(p*100)+"%");
+    try{await worker.setParameters({tessedit_pageseg_mode:String(psm),preserve_interword_spaces:"1"});const r=await worker.recognize(img);passes.push({text:r.data.text,words:r.data.words||[],lines:(r.data.lines||[]).map(l=>({words:(l.words||[]).map(w=>({t:w.text,c:w.confidence}))}))})}catch(e){errs.push(label+": "+emsg(e));throw e}finally{ocrProg=null}};
+   const img=async(long,rot,mode)=>{try{return await prep(im,long,rot,mode)}catch(e){errs.push("imagen: "+emsg(e));return blob}};
+   if(!plate){await run(await img(2000,0,"gray"),6,"Foto 1")}
+   else{const L1=region?2800:2000;
+    await run(await img(L1,0,"flat"),6,"Placa");let fin=collectTec(passes);
+    if(fin.length<6||collectTec.dropped>0){await run(await img(region?3000:2600,0,"bin"),11,"Placa, segunda pasada");fin=collectTec(passes)}
+    if(fin.length<3){await run(await img(L1,0,"gray"),6,"Placa, tercera pasada");fin=collectTec(passes)}
+    if(fin.length<3&&wordsOf(mergeLines(passes.map(p=>p.text)))<15){for(const rot of [90,270]){await run(await img(L1,rot,"flat"),6,"Girando "+rot+"°");fin=collectTec(passes);if(fin.length>=3)break}}}}
+  if(!plate){const t=passes[0].text;const found=detectTag(t);if(found&&!curTag)selectEq(found,true);else m.innerHTML=curTag?"":'<div class="msg ok">Foto 1 leída. No se detectó un TAG: elige el equipo en la lista.</div>';return}
   const all_=mergeLines(passes.map(p=>p.text));
   const found=detectTag(all_);if(found&&!curTag)selectEq(found,true);
-  const good=goodLines(passes);const desc=describeFromGood(good)||describeEquip(passes);if(desc)fin.unshift(["Descripción",desc]);
-  parsePlate(good||all_);showRaw(good,all_);const n=mergeTec(fin);if(desc){const f0=$("f_tipo");if(!f0.value||f0.dataset.src==="list"){f0.value=desc;f0.dataset.src="ocr"}}const secs=Math.round((Date.now()-t0)/1000);
+  let fin,good,desc;
+  if(pp){const rows=ppClean(pp.rows);fin=tecFromRows(rows);const id=idFromRows(rows);good=rows.map(r=>r.text).join("\n");desc=id.desc;if(desc)fin.unshift(["Descripción",desc]);applyId(id,plateInfo(good).loose);showRaw(good,pp.text)}
+  else{fin=collectTec(passes);good=goodLines(passes);desc=describeFromGood(good)||describeEquip(passes);if(desc)fin.unshift(["Descripción",desc]);parsePlate(good||all_);showRaw(good,all_)}
+  const n=mergeTec(fin);if(desc){const f0=$("f_tipo");if(!f0.value||f0.dataset.src==="list"){f0.value=desc;f0.dataset.src="ocr"}}const secs=Math.round((Date.now()-t0)/1000);
+  window.__ocrDbg={fin,good,all_,desc,pp:!!pp};
   $("ocrMsg").insertAdjacentHTML("afterbegin",n?`<div class="msg ok">⚙ ${n} datos técnicos relevantes agregados (${secs} s). Lo demás quedó solo en el texto leído, abajo.</div>`:`<div class="msg">No se detectaron datos técnicos fiables (${secs} s). Revisa el texto leído abajo y toca lo que quieras agregar.</div>`)}
  catch(e){if(ocrWorker){try{await ocrWorker.terminate()}catch(_){}ocrWorker=null}m.innerHTML='<div class="msg err"><b>No se pudo leer la foto.</b> Paso: '+stage+'.<br>Detalle: '+emsg(e).replace(/</g,"&lt;")+'<br>Escribe o elige los datos manualmente; la foto queda guardada igual. Envíame una captura de este mensaje para corregirlo.</div>'}}
 function detectTag(txt){const t=txt.toUpperCase().replace(/[‐‑–—_ ]/g,"-").replace(/-+/g,"-");const m=t.match(/[A-Z]{2,5}-?\d{3,4}/g)||[];
  for(const x of m){const k=x.includes("-")?x:x.replace(/^([A-Z]+)(\d+)$/,"$1-$2");if(EQMAP[k])return k}return""}
 const BRANDS=["Dell","Hewlett","Lenovo","Asus","Acer","Apple","Samsung","LG","Epson","Cisco","Canon","Brother","Toshiba","MSI","Huawei","Xerox","Ricoh","Kyocera","WEG","Siemens","ABB","Baldor","Leeson","Marathon","Grundfos","Armstrong","York","Carrier","Trane","Daikin","Schneider","Hitachi","Mitsubishi","Bosch","Danfoss","Franklin","Pedrollo","Lowara","Ebara","Goulds","Hyundai","Glaciar","Climatec"];
-function parsePlate(txt){const lines=txt.split(/\n/).map(s=>s.trim()).filter(Boolean);const sug={serie:[],modelo:[]};let marca="";
+function plateInfo(txt){const lines=txt.split(/\n/).map(s=>s.trim()).filter(Boolean);const sug={serie:[],modelo:[]};let marca="";
  for(const b of BRANDS)if(new RegExp("\\b"+b+"\\b","i").test(txt)){marca=b==="Hewlett"?"HP":b;break}
  const clean=s=>s.replace(/^[\s:#.\-]+|[\s]+$/g,"");
  lines.forEach(l=>{let m;
@@ -362,10 +383,99 @@ function parsePlate(txt){const lines=txt.split(/\n/).map(s=>s.trim()).filter(Boo
 const mail=txt.match(/[\w.\-]+@([\w\-]+)\.[\w.]+/);const mailBrand=mail?mail[1].charAt(0).toUpperCase()+mail[1].slice(1).toLowerCase():"";
  const toks=(txt.match(/\b[A-Z0-9]{8,20}\b/g)||[]).filter(t=>/\d/.test(t)&&/[A-Z]/.test(t));
  const loose=[];toks.forEach(t=>{if(!sug.serie.includes(t))loose.push(t)});
+ return {marca,sug,mailBrand,loose}}
+function parsePlate(txt){const {marca,sug,mailBrand,loose}=plateInfo(txt);
  const f=(id,v)=>{const el=$(id);if(v&&(!el.value||el.dataset.src==="list")){el.value=v;el.dataset.src="ocr"}};
  f("f_marca",marca);f("f_serie",sug.serie[0]);f("f_modelo",sug.modelo[0]);
  const c=$("sug");c.innerHTML="";const add=(tag,id,v)=>{const s=document.createElement("span");s.className="chip";s.textContent=tag+": "+v;s.onclick=()=>$(id).value=v;c.appendChild(s)};
  if(mailBrand&&mailBrand!==marca)add("Marca","f_marca",mailBrand);sug.serie.concat(loose).slice(0,6).forEach(v=>add("Serie","f_serie",v));[...new Set(sug.modelo)].slice(0,4).forEach(v=>add("Modelo","f_modelo",v));
+ $("ocrMsg").innerHTML=`<div class="msg ok">Lectura lista. Se rellenaron los campos vacíos; <b>verifica contra la foto</b>.</div>`}
+/* ---------- v8: análisis del texto del lector PP-OCR (líneas limpias) ---------- */
+const WKD=/\b(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\b[^\n]*\d{4}/i;
+function ppClean(rows){const out=[];for(const r of rows){if(WKD.test(r.text))break;if(r.conf>=0.75)out.push({text:r.text.replace(/[|¦]/g," ").replace(/：/g,":").replace(/\s+/g," ").trim(),conf:r.conf})}return out.filter(r=>r.text.length>1)}
+const NR="\\d+(?:[.,]\\d+)?",NRG="-?"+NR+"(?:\\s?[\\/\\-–]\\s?"+NR+")*";
+// unidades: [regex, nombre por defecto, mín, máx, texto de unidad]
+const UNI=[["k?V\\.?A","Potencia aparente",0.05,1e6,"kVA"],["kW","Potencia",0.05,1e5,"kW"],["kA","Corriente de cortocircuito",0.1,500,"kA"],["MPa","Presión",0.05,200,"MPa"],["kPa","Presión",1,100000,"kPa"],["PSIG|PSI","Presión",1,50000,"PSI"],["bar","Presión",0.1,2000,"bar"],
+ ["Hz|HZ","Frecuencia",16,400,"Hz"],["V\\s?(?:AC|DC|CA|CC)|VAC|VDC|VOLTS?|V","Voltaje",6,150000,"V"],["AMPS?|A","Corriente",0.05,20000,"A"],["HP","Potencia",0.05,100000,"HP"],["W","Potencia",1,1e7,"W"],["RPM","Velocidad",50,60000,"RPM"],["kg|KG|Kg","Peso",0.1,300000,"kg"],["LBS?|lbs?","Peso",0.1,600000,"lb"],["TR","Capacidad",0.1,5000,"TR"],["°\\s?F|°\\s?C|º\\s?[CF]","Temperatura",-100,1000,""]];
+const UNIRE=UNI.map(u=>new RegExp("(^|[^A-Za-z0-9.,])("+NRG+")\\s?(?:"+u[0]+")(?:(?=TO|AT)|(?![A-Za-z0-9]))","gi"));
+const LBLS=[[/(?:^|[^A-Za-z])(MAWP|MAX\.?\s?(?:ALLOW\w*\s)?WORK\w*\s?PRESS\w*)\s?[:=]?\s*$/i,"MAWP (presión máx. de trabajo)"],[/(MDMT)\s?[:=]?\s*$/i,"MDMT (temp. mín. de diseño)"],
+ [/(?:^|[^A-Za-z])(Un|Ue|Ur)\s?[:=]?\s*$/,"Tensión nominal"],[/(?:^|[^A-Za-z])(Ui)\s?[:=]?\s*$/,"Tensión de aislamiento"],[/(?:^|[^A-Za-z])(Uimp)\s?[:=]?\s*$/,"Tensión de impulso"],[/(?:^|[^A-Za-z])(In|Inc)\s?[:=]?\s*$/,"Corriente nominal"],[/(?:^|[^A-Za-z])(Icc|Icw|Ik)\s?[:=]?\s*$/i,"Corriente de cortocircuito"],[/(?:^|[^A-Za-z])(Ipk)\s?[:=]?\s*$/i,"Corriente pico"],[/(?:^|[^A-Za-z])(Fr|Freq\w*|Frecuencia)\s?[:=]?\s*$/i,"Frecuencia"],
+ [/(FLA)\s?[:=]?\s*$/i,"FLA"],[/(LRA)\s?[:=]?\s*$/i,"LRA"],[/(RLA)\s?[:=]?\s*$/i,"RLA"],[/(MCA|MIN\w*\s?CIRCUIT\s?AMPACITY)\s?[:=]?\s*$/i,"MCA (ampacidad mín.)"],[/(MAX\.?\s?FUSE\s?SIZE|MOCP)\s?[:=]?\s*$/i,"Fusible máx."],[/(?:^|[^A-Za-z])(SF|SERVICE\s?FACTOR)\s?[:=]?\s*$/i,"Factor de servicio"],
+ [/(PESO|WEIGHT)\s?(?:APROX\.?|TOTAL)?\s?[:=]?\s*$/i,"Peso"],[/(?:^|[^A-Za-z])(S)\s?=\s*$/,"Potencia aparente"],[/(VOLT(?:S|AGE|AJE)?|TENSI[OÓ]N)\s?(?:DE\s?\w+)?\s?[:=]?\s*$/i,"Voltaje"],[/(AMPS?|CURRENT|CORRIENTE)\s?[:=]?\s*$/i,"Corriente"],[/(PRESS(?:URE)?|PRESI[OÓ]N)\s?[:=]?\s*$/i,"Presión"],[/(TEMP(?:ERATURE|ERATURA)?)\s?[:=]?\s*$/i,"Temperatura"],[/(POWER|POTENCIA)\s?[:=]?\s*$/i,"Potencia"],[/(SPEED|VELOCIDAD|RPM)\s?[:=]?\s*$/i,"Velocidad"]];
+const lblKey=seg=>{seg=seg.slice(-34);for(const [re,name] of LBLS)if(re.test(seg))return name;return null};
+const ptn=v=>String(v).replace(/\s/g,"").replace(/[–]/g,"-");
+function tecFromRows(rows){const out=[],seen=new Set();const push=(k,v)=>{const id=k+"|"+v.replace(/\s/g,"").toLowerCase();if(seen.has(id))return;seen.add(id);out.push([k,v])};
+ const nums=v=>(v.match(/\d+(?:[.,]\d+)?/g)||[]).map(x=>parseFloat(x.replace(",",".")));
+ for(const r of rows){let t=r.text.replace(/(\d)\s?[Oo](?=\s|$|[A-Za-z]{1,3}\b)/g,"$10").replace(/([A-Za-z])\.(?=\d)/g,"$1 ").replace(/(MDMT|TEMP|T)\s?(-\d)/g,"$1 $2").replace(/\b[Il]pk/g,"Ipk").replace(/\b[Ii]?cc\s?(?=[:=])/g,"Icc");
+  let m;if(m=t.match(/(?:^|[^A-Za-z0-9])(R-?\s?(?:22|32|134A|404A|407C|410A|417A|422D|290|600A|717|744|1234YF))(?![A-Za-z0-9])/i)){push("Refrigerante",m[1].toUpperCase().replace(/\s/g,"").replace(/^R(?=\d)/,"R-"));t=t.replace(m[1]," ")}
+  const hits=[];
+  UNI.forEach((u,ui)=>{UNIRE[ui].lastIndex=0;let m;while((m=UNIRE[ui].exec(t))){const val=m[2],st=m.index+m[1].length,en=m.index+m[0].length;const n=nums(val);if(!n.length||!n.every(x=>x>=u[2]&&x<=u[3]))continue;
+    if(hits.some(h=>st<h.en&&en>h.st))continue;hits.push({st,en,val,u})}});
+  hits.sort((a,b)=>a.st-b.st);let prevEnd=0;
+  for(const h of hits){const seg=t.slice(prevEnd,h.st);let key=lblKey(seg)||h.u[1];prevEnd=h.en;let unit=h.u[4];
+   if(!unit){const mm=t.slice(h.st,h.en).match(/[°º]\s?([CF])/);unit=mm?"°"+mm[1]:""}
+   // frecuencia/ voltaje/ corriente coherentes con su unidad
+   if(key==="Frecuencia"&&h.u[1]!=="Frecuencia")key=h.u[1];
+   push(key,h.val.replace(/\s/g,"")+(unit?" "+unit:""))}
+  // etiqueta + número sin unidad escrita
+  const re2=/(?:^|[^A-Za-z])(FLA|LRA|RLA|MCA|RPM|HP|kW|SF|SERVICE FACTOR|PHASES?|PHASE|FASES?|PH|HILOS|WIRES|VOLTS?|VOLTAGE|VOLTAJE|AMPS?)\s?[:=]?\s?(\d+(?:[.,]\d+)?(?:\s?[\/\-]\s?\d+(?:[.,]\d+)?)*)(?![\d.,]*\s?(?:V|A|Hz|kW|HP|RPM|PSIG?|kg|W|%|mm|F|C|KA)(?![A-Za-z]))/gi;
+  while((m=re2.exec(t))){const L=m[1].toUpperCase(),v=m[2];const n=nums(v);if(!n.length)continue;
+   if(/^(FLA|LRA|RLA|MCA)$/.test(L)){if(n.every(x=>x>=0.05&&x<=20000))push(L,v+" A")}
+   else if(/^VOLT/.test(L)){if(n.every(x=>x>=6&&x<=150000))push("Voltaje",v+" V")}
+   else if(/^AMP/.test(L)){if(n.every(x=>x>=0.05&&x<=20000))push("Corriente",v+" A")}
+   else if(L==="RPM"){if(n.every(x=>x>=50&&x<=60000))push("Velocidad",v+" RPM")}
+   else if(L==="HP"){if(n.every(x=>x>=0.05&&x<=5000))push("Potencia",v+" HP")}
+   else if(L==="KW"){if(n.every(x=>x>=0.05&&x<=100000))push("Potencia",v+" kW")}
+   else if(L==="SF"||L==="SERVICE FACTOR"){if(n.length===1&&n[0]>=0.9&&n[0]<=2&&/[.,]/.test(v))push("Factor de servicio",v)}
+   else if(/^(PH|PHASES?|FASES?)$/.test(L)){if(n.length===1&&n[0]>=1&&n[0]<=3&&/^\d$/.test(v))push("Fases",v)}
+   else if(/^(HILOS|WIRES)$/.test(L)){if(n.length===1&&n[0]>=2&&n[0]<=5&&/^\d$/.test(v))push("Hilos",v)}}
+  // fases con el número antes: "3 PHASE", "3F"
+  if(m=t.match(/(?:^|[^\d.,])([1-3])\s?(?:PH(?:ASE)?S?|FASES?)\b/i))push("Fases",m[1]);
+  // IP / IK
+  if(m=t.match(/(?:^|[^A-Za-z0-9])IP\s?[:\-]?\s?([0-6][0-9X])(?![0-9])/i))push("Grado de protección","IP"+m[1].toUpperCase());else if(m=t.match(/(?:^|[^A-Za-z0-9])IPX([0-9])(?![0-9])/i))push("Grado de protección","IPX"+m[1]);
+  if(m=t.match(/\bIK\s?-?\s?(\d{2}|\d)\b/i))push("Grado de impacto","IK"+m[1]);
+  // año / fecha
+  if(m=t.match(/(?:A[ÑN]O|YEAR(?:\s?BUILT)?|FECHA(?:\s?DE\s?\w+)?(?:\/REF)?|MFG\.?(?:\s?DATE)?|DATE)\s?[:=]?\s*(\d{1,2}[\/\-.]\d{1,2}[\/\-.](?:19|20)\d{2}|\d{1,2}[\/\-.](?:19|20)\d{2}|(?:19|20)\d{2}[.\/\-]\d{1,2}|(?:19|20)\d{2})\b/i)){const lab=/FECHA|DATE|MFG/i.test(t.slice(0,m.index+12))?"Fecha de fabricación":"Año";push(lab,m[1])}
+  // norma
+  if(m=t.match(/\b(RETIE\s?(?:19|20)\d{2}|NTC\s?-?\s?\d{3,5}|IEC\s?-?\s?\d{4,6}(?:-\d+)?|NFPA\s?\d{2,4})\b/))push("Norma",m[1].replace(/\s+/g," ").trim());
+  // tipo de ambiente
+  if(m=t.match(/(?:TIPO\s?DE\s?AMBIENTE|TIPO\s?AMBIENTE)\s?[:=]?\s*(INTEMPERIE|INTERIOR|CORROSIVO|EXTERIOR)/i))push("Ambiente",m[1][0].toUpperCase()+m[1].slice(1).toLowerCase());
+ }
+ // si hay un rango en el mismo voltaje, quitar el duplicado simple; limitar
+ return out.slice(0,40)}
+// ---------- identificación: marca / modelo / serie / descripción ----------
+const BR2=["Quincy","Ingersoll Rand","Ingersoll-Rand","Deltech","Rush Certified","Gree","Sistelat","Intelpro","Incamet","Rebellion","IHM","Marathon","Cummins","Caterpillar","Kaeser","Atlas Copco","Sullair","Gardner Denver","Hankison","Parker","Eaton","General Electric","Square D","Legrand","Rittal","Hoffman","Emerson","Rosemount","Fisher","Yokogawa","Honeywell","Allen-Bradley","Rockwell","Fuji","Vertiv","Liebert","Lennox","Rheem","Midea","Yaskawa","Pentair","Flowserve","Sulzer","US Motors","Reliance","Teco","Westinghouse","Cutler-Hammer","Phoenix Contact","Woodward","Waukesha","Solar Turbines","Rotork","Spirax Sarco","Intertek","WEG","Siemens","Baldor","Leeson","Grundfos","Armstrong","York","Carrier","Trane","Daikin","Schneider","Hitachi","Mitsubishi","Bosch","Danfoss","Franklin","Pedrollo","Lowara","Ebara","Goulds","Hyundai","Glaciar","Climatec","Samsung","Toshiba","Lenovo","Dell","Epson","Cisco","Huawei","Canon","Brother","Ricoh","Xerox","Kyocera","Asus","Acer","Apple"];
+const BR_SHORT=["GE","LG","APC","ABB","KSB","CTS","MSI","HP","SMC","IMI"];
+const NOBRAND=new Set(["intertek"]);
+function brandFrom(txt){let best=null;for(const b of BR2){if(NOBRAND.has(b.toLowerCase()))continue;const m=new RegExp("(^|[^A-Za-z])"+b.replace(/[-\s]/g,"[\\s-]?")+"(?![A-Za-z])","i").exec(txt);if(m&&(best===null||m.index<best.i))best={i:m.index,b}}
+ for(const b of BR_SHORT){const m=new RegExp("(^|[^A-Za-z])"+b+"(?![A-Za-z])").exec(txt);if(m&&(best===null||m.index<best.i))best={i:m.index,b}}return best?best.b:""}
+const tcase=s=>s.toLowerCase().replace(/(^|[\s\-])([a-zñáéíóú])/g,(_,a,b)=>a+b.toUpperCase());
+function brandGuess(rows){const txt=rows.map(r=>r.text).join("\n");let b=brandFrom(txt);if(b)return b;
+ for(const r of rows){const m=r.text.match(/^[^A-Za-z]*([A-Z][A-Za-z&.\-]*(?:\s[A-Z][A-Za-z&.\-]*){0,2})[\s,]+(?:S\.?\s?A\.?\s?S\.?|S\.A\.|LTDA\.?|INC\.?|CORP\.?|LLC)(?![A-Za-z])/);if(m&&m[1].length>=3&&!/^(DE|LA|EL|CALLE)$/i.test(m[1]))return tcase(m[1].replace(/\.$/,""))}
+ const w=txt.match(/(?:www\.|@)([a-z0-9\-]{3,30})\.(?:com|co|net|org|us)\b/i);if(w){let d=w[1].toLowerCase().replace(/^(industrias|grupo)/,"").replace(/(sas|ltda|colombia|products)$/,"");if(d.length>=3)return tcase(d)}
+ return ""}
+const SERL="(?:N[°º.o]*\\s?(?:DE\\s?)?SERIE|SERIE|SERIAL\\s?(?:NO|NUM(?:BER)?|N[°º])?|SER\\.?\\s?NO|S\\/N|N\\/S|N[°º.o]*\\s?(?:DE\\s?)?FABRICACI[OÓ]N|N[°º.o]*\\s?FABRICACION)";
+const MODL="(?:M[OE]D[EO]L[O0]?(?:\\s?(?:NO|NUM(?:BER)?|N[°º]))?|MOD\\.?|PART\\s?(?:NO|NUMBER|NUM)|P\\/N|REF(?:ERENCIA)?(?![A-Za-z])|C[OÓ]D(?:IGO)?|CAT(?:ALOG)?\\.?\\s?(?:NO)?)";
+const tokOk=(t,kind)=>{t=t.replace(/^[.:#\-]+|[.:,;]+$/g,"");if(/^\d{1,3}[\/\-.]\d{1,2}[\/\-.]\d{2,4}$/.test(t))return"";if(t.length<3||t.length>26)return"";if(!/\d/.test(t))return"";if(/^(19|20)\d{2}$/.test(t))return"";if(/^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}$/.test(t))return"";
+ if(new RegExp("^\\d[\\d.,]*\\s?(?:V|A|HZ|KW|HP|KVA|RPM|PSI|PSIG|KPA|MPA|BAR|KG|LBS?|W|%)$","i").test(t))return"";if(/^(IP|IK)\d+$/i.test(t))return"";if(/^\d{1,3}$/.test(t)&&kind==="modelo")return"";return t};
+function idFromRows(rows){const R=rows.map(r=>r.text);const ser=[],mod=[];let desc="";
+ const reS=new RegExp("(?:^|[^A-Za-z])"+SERL+"[\\s:#=.]*([A-Z0-9][A-Z0-9\\-\\/._:]{2,26})","i"),reM=new RegExp("(?:^|[^A-Za-z])"+MODL+"\\s?(?:N[OGC0]\\b)?[\\s:#=.]*([A-Z0-9][A-Z0-9\\-\\/._:]{2,26})","i");
+ const onlyLab=(t,L)=>new RegExp("^[^A-Za-z]*"+L+"\\s?(?:N[OGC0]\\.?)?[\\s:.#]*$","i").test(t);
+ for(let i=0;i<R.length;i++){const t=R[i];let m;
+  {let v="";if(m=t.match(reS))v=tokOk(m[1].replace(/:/g,""),"serie");
+   if(v)ser.push(v);else if(onlyLab(t,SERL)&&i+1<R.length){const w=tokOk((R[i+1].split(/\s+/)[0]||"").replace(/:/g,""),"serie");if(w&&!new RegExp(MODL+"|"+SERL,"i").test(R[i+1]))ser.push(w)}}
+  {let v="",pri=1;if(m=t.match(reM)){const lab=(t.match(new RegExp("("+MODL+")","i"))||[""])[1];v=tokOk(m[1].replace(/:/g,""),"modelo");pri=/REF|COD|P\/N|PART|CAT/i.test(lab)?2:1;if(new RegExp("^"+SERL,"i").test(m[1]))v=""}
+   if(v)mod.push({v,pri});else if(onlyLab(t,MODL)&&i+1<R.length){const w=tokOk((R[i+1].split(/\s+/)[0]||"").replace(/:/g,""),"modelo");if(w&&!new RegExp(MODL+"|"+SERL,"i").test(R[i+1]))mod.push({v:w,pri:1})}}
+  if(!desc&&(m=t.match(/(?:PART\s?NAME|NOMBRE\s?DEL\s?(?:EQUIPO|TABLERO)|DESCRIPCI[OÓ]N|DESCRIPTION)\s?[:=]\s*(.{4,60})$/i))){desc=m[1].replace(/\s?\bPART\s?NUMBER.*$/i,"").trim();if(/www|@|\.com|\d{4}/i.test(desc))desc="";desc=desc.replace(/([A-ZÁÉÍÓÚ]{4,}?)(PARA|DEL)(?=[A-ZÁÉÍÓÚ]{3})/g,"$1 $2 ").replace(/(PARA|DEL) ([A-Z]{3,})/g,"$1 $2")}}
+ if(!desc){for(const t of R){const u=t.replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ0-9 \-\/]/g,"").trim();if(EQW.test(u)&&u.split(/\s+/).length<=5&&u.length<=40&&!/\d/.test(u)){desc=u.toUpperCase();break}}}
+ mod.sort((a,b)=>a.pri-b.pri);
+ const uniq=a=>[...new Set(a)];
+ return {marca:brandGuess(rows),serie:uniq(ser),modelo:uniq(mod.map(x=>x.v)),desc}}
+function applyId(id,loose){const f=(el,v)=>{el=$(el);if(v&&(!el.value||el.dataset.src==="list")){el.value=v;el.dataset.src="ocr"}};
+ f("f_marca",id.marca);f("f_serie",id.serie[0]);f("f_modelo",id.modelo[0]);
+ const c=$("sug");c.innerHTML="";const add=(tag,fid,v)=>{const sp=document.createElement("span");sp.className="chip";sp.textContent=tag+": "+v;sp.onclick=()=>{$(fid).value=v;$(fid).dataset.src="user"};c.appendChild(sp)};
+ id.serie.slice(0,5).forEach(v=>add("Serie","f_serie",v));id.modelo.slice(0,5).forEach(v=>add("Modelo","f_modelo",v));
+ const used=new Set([...id.serie,...id.modelo].map(x=>x.toUpperCase()));(loose||[]).filter(t=>!used.has(t.toUpperCase())).slice(0,4).forEach(v=>add("Código","f_modelo",v));
  $("ocrMsg").innerHTML=`<div class="msg ok">Lectura lista. Se rellenaron los campos vacíos; <b>verifica contra la foto</b>.</div>`}
 /* ---------- escáner de código ---------- */
 let stream,scanning=false;
