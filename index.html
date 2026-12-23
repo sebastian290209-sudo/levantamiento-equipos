@@ -36,7 +36,7 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 <noscript><div style="background:#fff3cd;padding:14px">Este visor no ejecuta JavaScript. Abre la aplicación con Chrome o Safari.</div></noscript>
 <div id="boot">⏳ Cargando… Si este mensaje no desaparece, el visor donde abriste el archivo (WhatsApp, correo, Archivos, vista previa) no ejecuta la aplicación. Ábrela desde el enlace HTTPS o con Chrome / Safari.</div>
 <script>window.addEventListener("error",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+(e.message||e)+" — toma captura y envíala para corregirlo."}});window.addEventListener("unhandledrejection",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+((e.reason&&e.reason.message)||e.reason)}});</script>
-<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v15</small></h1>
+<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v16</small></h1>
 <nav><button id="nForm" class="on">Nuevo</button><button id="nList">Registros (<span id="cnt">0</span>)</button><button id="nExp">Exportar</button></nav></header>
 <main>
 <section id="vForm">
@@ -49,6 +49,15 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 <button class="btn sec sm" type="button" id="detTag" style="margin-top:6px">🔎 Detectar TAG en la foto 1</button>
 <div style="margin-top:8px"><small id="eqCount"></small> <button class="btn sec sm" type="button" id="eqImp">📥 Cargar listado de equipos</button><input type="file" id="eqFile" class="hide" accept=".xlsx,.json,.csv"></div>
 <div id="eqImpMsg"></div>
+<details style="margin-top:8px"><summary><b>📚 Catálogos corporativos</b> <small id="catCount"></small></summary>
+<p><small>Tipo de equipo, Tipo de objeto y Perfil catálogo. Se cargan una vez desde un JSON y quedan guardados en este celular.</small></p>
+<button class="btn sec sm" type="button" id="catImp">📥 Cargar catálogos (JSON)</button><input type="file" id="catFile" class="hide" accept=".json,application/json">
+<button class="btn sec sm" type="button" id="catTpl">⬇ Plantilla JSON</button>
+<div style="margin-top:8px"><b>Convertir desde Excel:</b> <small>copia las dos columnas (código y texto) de la tabla de Excel y pégalas aquí.</small>
+<select id="catKind"><option value="te">Tipo de equipo</option><option value="to">Tipo de objeto</option><option value="pf">Perfil catálogo</option></select>
+<textarea id="catPaste" rows="4" placeholder="Pega aquí las filas copiadas de Excel (código [Tab] texto)" style="width:100%"></textarea>
+<button class="btn sm" type="button" id="catAdd">Agregar al catálogo</button> <button class="btn sec sm" type="button" id="catDl">⬇ Descargar JSON completo</button></div>
+<div id="catMsg"></div></details>
 </div>
 <div class="card">
 <b>Fotos del equipo</b> <small>(mínimo 4; la 4ª debe mostrar la placa)</small>
@@ -65,7 +74,12 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 <div class="card">
 <div class="row"><div><label>Código de activo</label>
 <div style="display:flex;gap:6px"><input id="f_activo" placeholder="Ej. AF-001234"><button class="btn sec sm" id="scanBtn" type="button">📷 Escanear</button></div></div>
-<div><label id="lblTipo">Tipo de equipo / objeto</label><input id="f_tipo" list="tipos" placeholder="Ej. Chiller, Bomba, UMA"></div></div><datalist id="tipos"><option>Chiller</option><option>Bomba</option><option>Motor</option><option>Torre de enfriamiento</option><option>UMA / Manejadora</option><option>Fan coil</option><option>Tablero eléctrico</option><option>Computador</option><option>Otro</option></datalist>
+<div><label id="lblTipo">Descripción del equipo (texto)</label><input id="f_tipo" list="tipos" placeholder="Ej. Chiller, Bomba, UMA"></div></div><datalist id="tipos"><option>Chiller</option><option>Bomba</option><option>Motor</option><option>Torre de enfriamiento</option><option>UMA / Manejadora</option><option>Fan coil</option><option>Tablero eléctrico</option><option>Computador</option><option>Otro</option></datalist>
+<div class="catbox"><label>Tipo de equipo</label><input id="f_tequipo" list="dl_te" placeholder="Código — texto (del catálogo)" autocomplete="off"><div class="chips" id="sg_te"></div>
+<label>Tipo de objeto</label><input id="f_tobjeto" list="dl_to" placeholder="Código — texto (del catálogo)" autocomplete="off"><div class="chips" id="sg_to"></div>
+<label>Perfil catálogo</label><input id="f_perfil" list="dl_pf" placeholder="Código — texto (del catálogo)" autocomplete="off"><div class="chips" id="sg_pf"></div>
+<datalist id="dl_te"></datalist><datalist id="dl_to"></datalist><datalist id="dl_pf"></datalist>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><button class="btn sec sm" type="button" id="catSug">✨ Sugerir según el equipo</button><small id="catInfo"></small></div></div>
 <div class="row"><div><label>Marca</label><input id="f_marca" list="marcas"></div><div><label>Modelo</label><input id="f_modelo"></div></div>
 <datalist id="marcas"><option>Dell</option><option>HP</option><option>Lenovo</option><option>Asus</option><option>Acer</option><option>Apple</option><option>Samsung</option><option>LG</option><option>Epson</option><option>Cisco</option><option>Canon</option><option>Brother</option></datalist>
 <label>Número de serie</label><input id="f_serie" autocapitalize="characters">
@@ -86,7 +100,8 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 <p><button class="btn sec" id="eJson">💾 Respaldo JSON con fotos (para importar en otro dispositivo)</button></p>
 <label>Importar respaldo JSON</label><input type="file" id="iJson" accept=".json">
 <div id="expMsg"></div>
-<hr><button class="btn red sm" id="wipe">Borrar todos los registros</button>
+<hr><p><button class="btn sec" id="updApp">🔄 Buscar / forzar actualización de la app</button><br><small>Versión instalada: <b id="appV"></b>. No borra tus registros ni el listado.</small></p><div id="updMsg"></div>
+<button class="btn red sm" id="wipe">Borrar todos los registros</button>
 </div></section>
 </main>
 <input type="file" id="cam" accept="image/*" capture="environment" class="hide">
@@ -251,6 +266,57 @@ function showRaw(t,full){rawText=t;const box=$("rawBox");if(!t&&!full){box.inner
   l.split(/\s+/).forEach(w=>{const sp=document.createElement("span");sp.className="chip";sp.style.margin="0 3px 3px 0";sp.style.display="inline-block";sp.textContent=w;
    sp.onclick=()=>{if(lastIn){lastIn.value=(lastIn.closest("#tec")&&lastIn.value?lastIn.value+" ":"")+w;lastIn.dataset.src="user";lastIn.focus()}else tecRow("",w)};d.appendChild(sp)});el.appendChild(d)});box.appendChild(aiBar())}
 
+
+/* ---------- catálogos corporativos: Tipo de equipo / Tipo de objeto / Perfil catálogo ---------- */
+let CAT={te:[],to:[],pf:[]};
+const splitCT=v=>{const a=String(v||"").split(" — ");return [(a[0]||"").trim(),a.slice(1).join(" — ").trim()]};
+const catVal=e=>e.c+(e.t?" — "+e.t:"");
+const CATK={te:["tiposequipo","tipoequipo","tipos","equipo"],to:["tiposobjeto","tipoobjeto","objeto"],pf:["perfiles","perfilcatalogo","perfilescatalogo","perfil"]};
+function catNorm(arr){return (Array.isArray(arr)?arr:[]).map(d=>{if(d==null)return null;if(typeof d==="string"){const a=d.split(/\t|\s+—\s+|;/);return {c:(a[0]||"").trim(),t:(a[1]||"").trim()}}
+  const ks=Object.keys(d);const g=names=>{for(const k of ks)if(names.includes(nk(k)))return d[k];return undefined};
+  let c=g(["codigo","code","cod","tipo","tipoobjeto","perfilcatalogo","perfil","id"]),t=g(["texto","text","descripcion","description","nombre","name"]);
+  if(c===undefined)c=d[ks[0]];if(t===undefined)t=d[ks[1]];
+  const kw=g(["palabras","keywords","alias","sinonimos"]),to=g(["tiposobjeto","tipoobjeto","objetos","tiposdeobjeto"]);
+  return {c:String(c==null?"":c).trim(),t:String(t==null?"":t).trim(),kw:Array.isArray(kw)?kw.map(String):kw?String(kw).split(/[,;]/).map(x=>x.trim()):[],to:Array.isArray(to)?to.map(String):to?String(to).split(/[,;]/).map(x=>x.trim()):[]}}).filter(e=>e&&e.c)}
+function catParse(o){const out={te:[],to:[],pf:[]};if(Array.isArray(o)){throw new Error("el JSON debe ser un objeto con tipos_equipo, tipos_objeto y perfiles")}
+ for(const k of Object.keys(o)){for(const kind of ["te","to","pf"])if(CATK[kind].includes(nk(k)))out[kind]=catNorm(o[k])}return out}
+function catSave(){try{localStorage.setItem("lev_catalogos",JSON.stringify(CAT))}catch(e){}catRender()}
+function catRender(){const f=(id,arr)=>$(id).innerHTML=arr.map(e=>`<option value="${catVal(e).replace(/"/g,"&quot;")}">`).join("");f("dl_te",CAT.te);f("dl_to",CAT.to);f("dl_pf",CAT.pf);
+ $("catCount").textContent=(CAT.te.length+CAT.to.length+CAT.pf.length)?`(${CAT.te.length} tipos de equipo · ${CAT.to.length} tipos de objeto · ${CAT.pf.length} perfiles)`:"(sin cargar)"}
+try{const c=JSON.parse(localStorage.getItem("lev_catalogos")||"null");if(c&&c.te)CAT=c}catch(e){}
+catRender();
+$("catImp").onclick=()=>$("catFile").click();
+$("catFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{const o=catParse(JSON.parse((await f.text()).replace(/^\ufeff/,"")));const n=o.te.length+o.to.length+o.pf.length;if(!n)throw new Error("no encontré tipos_equipo, tipos_objeto ni perfiles");
+  ["te","to","pf"].forEach(k=>{if(o[k].length)CAT[k]=o[k]});catSave();$("catMsg").innerHTML=`<div class="msg ok">✔ Catálogos cargados: ${o.te.length} tipos de equipo, ${o.to.length} tipos de objeto, ${o.pf.length} perfiles.</div>`}catch(er){$("catMsg").innerHTML='<div class="msg err">No se pudo leer el catálogo: '+String(er.message).replace(/</g,"&lt;")+'</div>'}};
+function dlJson(o,name){dl(new Blob([JSON.stringify(o,null,1)],{type:"application/json"}),name)}
+$("catTpl").onclick=()=>dlJson({tipos_equipo:[{codigo:"X",texto:"Texto de ejemplo"}],tipos_objeto:[{codigo:"X_EJEM",texto:"Ejemplo de objeto",palabras:["sinónimo opcional"]}],perfiles:[{codigo:"XX-EJE",texto:"Ejemplo de perfil",palabras:["sinónimo opcional"],tipos_objeto:["X_EJEM"]}]},"plantilla_catalogos.json");
+$("catAdd").onclick=()=>{const kind=$("catKind").value;const rows=$("catPaste").value.split(/\r?\n/).map(l=>l.split(/\t|;/).map(x=>x.trim())).filter(a=>a[0]);
+ const head=/^(tipo|tipo objeto|perfil cat[aá]logo|c[oó]digo|perfil)$/i;if(rows.length&&head.test(rows[0][0])&&/^texto|descripci/i.test(rows[0][1]||""))rows.shift();
+ if(!rows.length){$("catMsg").innerHTML='<div class="msg err">No hay filas para agregar.</div>';return}
+ const m=new Map(CAT[kind].map(e=>[e.c,e]));rows.forEach(a=>m.set(a[0],{...(m.get(a[0])||{}),c:a[0],t:a[1]||""}));CAT[kind]=[...m.values()];catSave();$("catPaste").value="";
+ $("catMsg").innerHTML=`<div class="msg ok">✔ ${rows.length} fila(s) agregadas. Ahora hay ${CAT[kind].length} en ese catálogo. Repite con los otros catálogos y toca «Descargar JSON completo» para guardar una copia.</div>`};
+$("catDl").onclick=()=>dlJson({tipos_equipo:CAT.te.map(e=>({codigo:e.c,texto:e.t})),tipos_objeto:CAT.to.map(e=>({codigo:e.c,texto:e.t,...(e.kw&&e.kw.length?{palabras:e.kw}:{})})),perfiles:CAT.pf.map(e=>({codigo:e.c,texto:e.t,...(e.kw&&e.kw.length?{palabras:e.kw}:{}),...(e.to&&e.to.length?{tipos_objeto:e.to}:{})}))},"catalogos_"+stamp()+".json");
+// --- sugerencias ---
+const nrm=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const STW=new Set(["de","del","la","el","los","las","y","para","con","sin","por","en","un","una","sist","sistema","equipo","equipos","tipo","otros","otro"]);
+const stem=w=>{w=w.replace(/(ores|ion|iones)$/,m=>m==="ores"?"or":"ion");return w.length>4?w.replace(/(es|s)$/,""):w};
+const toks=t=>nrm(t).split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!STW.has(w)).map(stem);
+function catEvidence(){const e=EQMAP[curTag]||{};const d=[$("f_tipo").value,e.n||"",$("f_modelo").value].join(" ");return {d:new Set(toks(d)),r:new Set(toks(rawText||"")),dn:nrm(d)}}
+function catScore(e,ev,boostObj){const tk=[...new Set(toks(e.t).concat(...(e.kw||[]).map(toks)))];if(!tk.length)return 0;let md=0,mr=0;tk.forEach(w=>{if(ev.d.has(w))md++;else if(ev.r.has(w))mr++});
+ let sc=(2*md+mr)/Math.sqrt(tk.length);const ph=nrm(e.t).replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();if(ph.length>=5&&ev.dn.includes(ph))sc+=3;if(boostObj&&(e.to||[]).includes(boostObj))sc+=3;return sc}
+function catRank(kind,boostObj){const ev=catEvidence();return CAT[kind].map(e=>({e,s:catScore(e,ev,boostObj)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s)}
+function catChips(id,fid,list){const c=$(id);c.innerHTML="";list.slice(0,4).forEach(x=>{const sp=document.createElement("span");sp.className="chip";sp.textContent="💡 "+catVal(x.e);sp.onclick=()=>{$(fid).value=catVal(x.e);$(fid).dataset.src="user";if(fid==="f_tobjeto")catCascade();suggestCat(true)};c.appendChild(sp)})}
+function catCascade(){const code=splitCT($("f_tobjeto").value)[0];if(!code||$("f_tequipo").value.trim()&&$("f_tequipo").dataset.src==="user")return;const e=CAT.te.find(x=>x.c.toUpperCase()===code[0].toUpperCase());if(e){$("f_tequipo").value=catVal(e);$("f_tequipo").dataset.src="auto"}}
+function suggestCat(keep){if(!CAT.to.length&&!CAT.te.length&&!CAT.pf.length){$("catInfo").textContent="Carga los catálogos en «📚 Catálogos corporativos» (pestaña Nuevo, arriba).";return}
+ $("catInfo").textContent="";const fill=(fid,list,strong)=>{const el=$(fid);if(!list.length||el.value.trim()&&el.dataset.src==="user")return;const a=list[0],b=list[1];if(strong||(a.s>=3&&(!b||a.s>=b.s*1.5))){el.value=catVal(a.e);el.dataset.src="auto"}};
+ // tipo de objeto: código del listado del cliente tiene prioridad
+ const E=EQMAP[curTag];let to=catRank("to");if(E&&E.tipo){const ex=CAT.to.find(x=>x.c.toUpperCase()===String(E.tipo).toUpperCase());if(ex){const el=$("f_tobjeto");if(!el.value.trim()||el.dataset.src!=="user"){el.value=catVal(ex);el.dataset.src="auto"}to=[{e:ex,s:99}]}}
+ else fill("f_tobjeto",to);catChips("sg_to","f_tobjeto",to);catCascade();
+ const code=splitCT($("f_tobjeto").value)[0];
+ const te=catRank("te");if(code){const e0=CAT.te.find(x=>x.c.toUpperCase()===code[0].toUpperCase());if(e0)te.unshift({e:e0,s:99})}catChips("sg_te","f_tequipo",te);
+ const pf=catRank("pf",code);fill("f_perfil",pf);catChips("sg_pf","f_perfil",pf)}
+$("catSug").onclick=()=>suggestCat();
+$("f_tobjeto").addEventListener("change",()=>{$("f_tobjeto").dataset.src="user";catCascade();suggestCat(true)});
 /* ---------- Organizar con Copilot (copiar / pegar, sin claves ni APIs) ---------- */
 const AI_PROMPT="Organiza el texto leído (OCR) de una placa de equipo industrial. No inventes datos: usa solo lo que aparece en el texto; si algo no está, déjalo vacío. Corrige solo errores evidentes de OCR (p. ej. O/0). Responde SOLO con un JSON (sin explicación) con esta forma:\n{\"marca\":\"\",\"modelo\":\"\",\"serie\":\"\",\"descripcion\":\"\",\"codigo_activo\":\"\",\"datos_tecnicos\":[{\"etiqueta\":\"\",\"valor\":\"\",\"unidad\":\"\"}]}\nEn datos_tecnicos incluye solo magnitudes técnicas de la placa (voltaje, corriente, frecuencia, potencia, presión, peso, fases, IP, refrigerante, fecha de fabricación, norma, etc.).\ncodigo_activo es el número de la etiqueta de ACTIVOS FIJOS / PROMIGAS (código de barras con un número, p. ej. 10977); no lo confundas con la serie, el modelo ni otros números. Si no hay etiqueta de activo fijo, déjalo vacío.\n\nTexto leído:\n";
 const nk=k=>String(k).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
@@ -285,7 +351,7 @@ function applyAI(o){const all=flat(o);const get=n=>pickKey(all,AIK[n]);
  let nt=0;for(let [k,v] of techList(o,all)){k=String(k).trim();v=String(v).replace(/\s+/g," ").trim();if(!k||!v)continue;
   if(getTec().some(r=>r.k.toLowerCase()===k.toLowerCase()&&r.v.replace(/\s/g,"").toLowerCase()===v.replace(/\s/g,"").toLowerCase()))continue;
   let kk=k,i=2;while(getTec().some(r=>r.k.toLowerCase()===kk.toLowerCase()))kk=k+" "+i++;tecRow(kk,v);nt++}
- return {n:filled.length,nt,filled,keys:[...new Set(all.map(x=>x[0]))].slice(0,14),found:{marca,modelo,serie,desc,activo}}}
+ setTimeout(()=>suggestCat(),0);return {n:filled.length,nt,filled,keys:[...new Set(all.map(x=>x[0]))].slice(0,14),found:{marca,modelo,serie,desc,activo}}}
 function aiBar(){const d=document.createElement("div");d.style.cssText="margin-top:10px;padding:10px;border:1px dashed #0b5cab;border-radius:10px";
  d.innerHTML='<b>🤖 Organizar con Copilot</b> <small>(opcional; tú copias y pegas, la app no envía nada)</small><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sec sm" type="button" id="aiCopy">1) Copiar y abrir Copilot</button><button class="btn sec sm" type="button" id="aiPaste">2) Pegar respuesta</button></div><textarea id="aiTxt" class="hide" rows="5" placeholder="Pega aquí la respuesta de Copilot" style="width:100%;margin-top:6px"></textarea><button class="btn sm hide" type="button" id="aiApply" style="margin-top:6px">Aplicar respuesta</button><div id="aiMsg"></div>';
  const say=(t,ok)=>d.querySelector("#aiMsg").innerHTML='<div class="msg '+(ok?"ok":"err")+'">'+t+'</div>';
@@ -569,7 +635,7 @@ async function readAsset(blob,say){const im=await decodeSmall(blob,2400);const p
  const nums=[];pp.boxes.forEach(b=>{const m=b.text.replace(/\s/g,"").match(/^(\d{4,8})$/);if(m&&b.conf>=0.7)nums.push([Math.min(b.l,b.w)*b.conf,m[1]])});
  nums.sort((x,y)=>y[0]-x[0]);return nums.length?nums[0][1]:""}
 function applyId(id,loose){const f=(el,v)=>{el=$(el);if(v&&(!el.value||el.dataset.src==="list")){el.value=v;el.dataset.src="ocr"}};
- f("f_marca",id.marca);f("f_serie",id.serie[0]);f("f_modelo",id.modelo[0]);if(id.activo)f("f_activo",id.activo);
+ f("f_marca",id.marca);f("f_serie",id.serie[0]);f("f_modelo",id.modelo[0]);if(id.activo)f("f_activo",id.activo);setTimeout(()=>suggestCat(),0);
  const c=$("sug");c.innerHTML="";const add=(tag,fid,v)=>{const sp=document.createElement("span");sp.className="chip";sp.textContent=tag+": "+v;sp.onclick=()=>{$(fid).value=v;$(fid).dataset.src="user"};c.appendChild(sp)};
  id.serie.slice(0,5).forEach(v=>add("Serie","f_serie",v));id.modelo.slice(0,5).forEach(v=>add("Modelo","f_modelo",v));
  const used=new Set([...id.serie,...id.modelo].map(x=>x.toUpperCase()));(loose||[]).filter(t=>!used.has(t.toUpperCase())).slice(0,4).forEach(v=>add("Código","f_modelo",v));
@@ -583,7 +649,7 @@ $("scanBtn").onclick=async()=>{if(!("BarcodeDetector" in window)){alert("Este na
 function stopScan(){scanning=false;if(stream)stream.getTracks().forEach(t=>t.stop());$("scanModal").classList.add("hide")}
 $("scanClose").onclick=stopScan;
 /* ---------- listado de equipos ---------- */
-const fields=["activo","tipo","marca","modelo","serie","usuario","ubic","estado","obs"];
+const fields=["activo","tipo","tequipo","tobjeto","perfil","marca","modelo","serie","usuario","ubic","estado","obs"];
 fields.forEach(k=>$("f_"+k).addEventListener("input",ev=>{ev.target.dataset.src="user"}));
 $("f_eq").addEventListener("change",()=>{if(compOf)return;const k=$("f_eq").value.split(" — ")[0].trim().toUpperCase();if(EQMAP[k])selectEq(k,false);else if(!k)selectEq("",false)});
 $("detTag").onclick=()=>{if(!photos[0]){$("ocrMsg").innerHTML='<div class="msg err">Primero toma la foto 1.</div>';return}runOCR(photos[0].blob,0)};
@@ -595,7 +661,7 @@ async function selectEq(tag,auto){curTag=tag;const e=EQMAP[tag];
  const f=(id,v)=>{const el=$(id);if(v&&(!el.value||el.dataset.src==="list")){el.value=v;el.dataset.src="list"}};
  f("f_marca",e.m);f("f_modelo",e.mo);f("f_serie",e.s);f("f_tipo",e.n.split(/\s+#|\s+\S*-\d{4}$/)[0]);f("f_ubic",e.sede+" · "+e.ut);
  $("eqInfo").innerHTML=`<div class="msg ${auto?"":"ok"}">${auto?"🤖 Equipo detectado en la foto: ":"✔ "}<b>${e.t}</b> · ${e.n}<br><small>${e.sede} · UT ${e.ut}${e.m?" · Lista: "+e.m+" "+e.mo+" S/N "+e.s:" · sin marca/modelo/serie en la lista"}</small>${auto?"<br><small>Si no es correcto, escribe otro arriba.</small>":""} <button class="btn sec sm" type="button" id="eqX">Quitar</button></div>`;
- $("eqX").onclick=()=>selectEq("",false);renderPhotos()}
+ $("eqX").onclick=()=>selectEq("",false);renderPhotos();suggestCat()}
 async function eqProgress(){const done=new Set((await all()).filter(r=>!r.padre).map(r=>r.tag).filter(Boolean));$("eqProg").textContent=`${done.size} de ${EQUIPOS.length} levantados`}
 async function loadRec(r){const par=r.padre?(await all()).find(x=>x.tag===r.padre):null;setTec(r.tec);showRaw(r.ocr||"");fields.forEach(k=>{$("f_"+k).value=r[k]||"";$("f_"+k).dataset.src="user"});editingId=r.id;curTag=r.tag||"";compOf=r.padre?(par||{tag:r.padre,nombre:""}):null;curOfi=r.tagOficial||"";setCompBar();$("f_eq").value=r.tag?r.tag+" — "+(r.nombre||""):"";$("eqInfo").innerHTML="";const ph=await Promise.all(r.fotos.map(mkPhoto));photos=ph.slice(0,4);while(photos.length<4)photos.push(null);extras=ph.slice(4);renderPhotos();show("Form")}
 /* ---------- importar listado de equipos (xlsx SAP / json / csv) ---------- */
@@ -634,7 +700,7 @@ $("eqImp").onclick=()=>$("eqFile").click();$("eqFile").onchange=e=>{const f=e.ta
 /* ---------- guardar ---------- */
 /* ---------- componentes (hijos de un equipo) ---------- */
 let compOf=null,curOfi="";
-function setCompBar(){const b=$("compBar");if(compOf){b.classList.remove("hide");b.textContent="🔧 Componente de: "+compOf.tag+(compOf.nombre?" — "+compOf.nombre:"")+" · TAG: "+curTag;$("lblTipo").textContent="Tipo de componente (Motor, Condensador, Compresor…)"}else{b.classList.add("hide");$("lblTipo").textContent="Tipo de equipo / objeto"}}
+function setCompBar(){const b=$("compBar");if(compOf){b.classList.remove("hide");b.textContent="🔧 Componente de: "+compOf.tag+(compOf.nombre?" — "+compOf.nombre:"")+" · TAG: "+curTag;$("lblTipo").textContent="Tipo de componente (Motor, Condensador, Compresor…)"}else{b.classList.add("hide");$("lblTipo").textContent="Descripción del equipo (texto)"}}
 async function startComp(parent){clearForm();compOf=parent;const kids=(await all()).filter(x=>x.padre===parent.tag);
  const n=kids.reduce((a,x)=>{const m=String(x.tag||"").match(/-C(\d+)$/);return Math.max(a,m?+m[1]:0)},0)+1;
  curTag=parent.tag+"-C"+n;$("f_eq").value=curTag;$("f_ubic").value=parent.ubic||"";$("f_ubic").dataset.src="list";$("f_usuario").value=parent.usuario||"";setCompBar();renderPhotos();show("Form");window.scrollTo(0,0)}
@@ -669,7 +735,7 @@ async function renderList(){const q=$("q").value.toLowerCase();const rows=(await
  tops.forEach(r=>{el.appendChild(mk(r,false));const ch=kids[r.tag]||[];if(ch.length){const dt=document.createElement("details");dt.style.margin="0 0 8px 8px";if(q)dt.open=true;const sm=document.createElement("summary");sm.textContent="🔧 "+ch.length+" componente"+(ch.length>1?"s":"");sm.style.cssText="cursor:pointer;font-size:13px;padding:4px 0;color:#7a5a00";dt.appendChild(sm);ch.forEach(c=>dt.appendChild(mk(c,true)));el.appendChild(dt)}})}
 $("q").oninput=renderList;
 /* ---------- exportar ---------- */
-const HEAD=["Fecha","TAG","TAG padre","Tipo de componente","TAG oficial","Nombre","Sede","UT","Código de activo","Tipo","Marca","Modelo","Número de serie","Usuario","Ubicación","Estado","Observaciones","Datos técnicos","Texto leído de la placa","Fotos"];
+const HEAD=["Fecha","TAG","TAG padre","Tipo de componente","TAG oficial","Nombre","Sede","UT","Código de activo","Tipo (descripción)","Tipo de equipo (código)","Tipo de equipo (texto)","Tipo de objeto (código)","Tipo de objeto (texto)","Perfil catálogo (código)","Perfil catálogo (texto)","Marca","Modelo","Número de serie","Usuario","Ubicación","Estado","Observaciones","Datos técnicos","Texto leído de la placa","Fotos"];
 const safe=s=>(s||"sin-codigo").replace(/[^\w\-]+/g,"_");
 const PN=["Vista general","Vista posterior","Vista lateral o conexiones","Placa"];
 const fname=(desc,code,ext)=>{const c=safe(code).replace(/^_+|_+$/g,""),d=safe(desc).replace(/^_+|_+$/g,"");const room=40-(ext.length+1)-c.length-1;
@@ -678,7 +744,7 @@ const photoNames=(r,n)=>r.fotos.map((b,i)=>`${n}/${fname(i<4?PN[i]:"Foto adicion
 function orderRows(rows){const tags=new Set(rows.map(r=>r.tag).filter(Boolean));const kids={};rows.forEach(r=>{if(r.padre&&tags.has(r.padre))(kids[r.padre]=kids[r.padre]||[]).push(r)});
  const out=[];rows.filter(r=>!r.padre||!tags.has(r.padre)).forEach(r=>{out.push(r);(kids[r.tag]||[]).sort((a,b)=>a.tag.localeCompare(b.tag,undefined,{numeric:true})).forEach(c=>out.push(c))});return out}
 function csvOf(rows){rows=orderRows(rows);const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
- return "\ufeff"+[HEAD.map(q).join(";"),...rows.map((r,i)=>[r.fecha.slice(0,16).replace("T"," "),r.tag,r.padre||"",r.padre?r.tipo:"",r.tagOficial||"",r.nombre,r.sede,r.ut,r.activo,r.tipo,r.marca,r.modelo,r.serie,r.usuario,r.ubic,r.estado,r.obs,(r.tec||[]).map(o=>o.k+": "+o.v).join("; "),(r.ocr||"").replace(/\s*\n\s*/g," / "),photoNames(r,uname(r,rows,i)).join(" | ")].map(q).join(";"))].join("\r\n")}
+ return "\ufeff"+[HEAD.map(q).join(";"),...rows.map((r,i)=>[r.fecha.slice(0,16).replace("T"," "),r.tag,r.padre||"",r.padre?r.tipo:"",r.tagOficial||"",r.nombre,r.sede,r.ut,r.activo,r.tipo,...splitCT(r.tequipo),...splitCT(r.tobjeto),...splitCT(r.perfil),r.marca,r.modelo,r.serie,r.usuario,r.ubic,r.estado,r.obs,(r.tec||[]).map(o=>o.k+": "+o.v).join("; "),(r.ocr||"").replace(/\s*\n\s*/g," / "),photoNames(r,uname(r,rows,i)).join(" | ")].map(q).join(";"))].join("\r\n")}
 const uname=(r,rows,i)=>r.tag?safe(r.tag):safe(r.activo||r.serie)+"_"+r.id;
 function dl(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click()}
 const stamp=()=>new Date().toISOString().slice(0,10);
@@ -708,5 +774,14 @@ renderPhotos();
 try{setEquipos(JSON.parse(localStorage.getItem("lev_equipos")||"[]"),false)}catch(e){setEquipos([],false)}
 $("boot").style.display="none";
 try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register("sw.js").then(function(reg){reg.update&&reg.update();reg.addEventListener("updatefound",function(){var w=reg.installing;if(w)w.addEventListener("statechange",function(){if(w.state==="installed"&&navigator.serviceWorker.controller)newVer()})})}).catch(function(){});var had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener("controllerchange",function(){if(had)newVer();had=true})}}catch(e){}
+const APP_V="lev-v16";$("appV").textContent=APP_V.replace("lev-","");
+$("updApp").onclick=async()=>{const m=$("updMsg");m.innerHTML='<div class="msg">Buscando…</div>';
+ try{const r=await fetch("sw.js?_="+Date.now(),{cache:"no-store"});const v=((await r.text()).match(/const V="([^"]+)"/)||[])[1];
+  if(v===APP_V){m.innerHTML='<div class="msg ok">Ya tienes la última versión ('+v.replace("lev-","")+').</div>';return}
+  m.innerHTML='<div class="msg">Hay una versión nueva ('+String(v).replace("lev-","")+'). Actualizando…</div>';
+  if("serviceWorker" in navigator){const rg=await navigator.serviceWorker.getRegistrations();for(const g of rg)await g.unregister()}
+  if(window.caches){for(const k of await caches.keys())await caches.delete(k)}
+  setTimeout(()=>location.reload(),600)}
+ catch(e){m.innerHTML='<div class="msg err">No se pudo buscar (¿sin internet?): '+String(e.message||e).replace(/</g,"&lt;")+'</div>'}};
 function newVer(){var b=$("errBar");b.style.display="block";b.style.background="#0b5cab";b.innerHTML='Nueva versión disponible. <button class="btn sm" style="background:#fff;color:#0b5cab" onclick="location.reload()">Recargar</button>'}
 </script></body></html>
