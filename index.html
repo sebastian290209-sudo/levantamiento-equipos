@@ -36,7 +36,7 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 <noscript><div style="background:#fff3cd;padding:14px">Este visor no ejecuta JavaScript. Abre la aplicación con Chrome o Safari.</div></noscript>
 <div id="boot">⏳ Cargando… Si este mensaje no desaparece, el visor donde abriste el archivo (WhatsApp, correo, Archivos, vista previa) no ejecuta la aplicación. Ábrela desde el enlace HTTPS o con Chrome / Safari.</div>
 <script>window.addEventListener("error",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+(e.message||e)+" — toma captura y envíala para corregirlo."}});window.addEventListener("unhandledrejection",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+((e.reason&&e.reason.message)||e.reason)}});</script>
-<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v12</small></h1>
+<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v13</small></h1>
 <nav><button id="nForm" class="on">Nuevo</button><button id="nList">Registros (<span id="cnt">0</span>)</button><button id="nExp">Exportar</button></nav></header>
 <main>
 <section id="vForm">
@@ -244,24 +244,49 @@ function showRaw(t,full){rawText=t;const box=$("rawBox");if(!t&&!full){box.inner
 
 /* ---------- Organizar con Copilot (copiar / pegar, sin claves ni APIs) ---------- */
 const AI_PROMPT="Organiza el texto leído (OCR) de una placa de equipo industrial. No inventes datos: usa solo lo que aparece en el texto; si algo no está, déjalo vacío. Corrige solo errores evidentes de OCR (p. ej. O/0). Responde SOLO con un JSON (sin explicación) con esta forma:\n{\"marca\":\"\",\"modelo\":\"\",\"serie\":\"\",\"descripcion\":\"\",\"datos_tecnicos\":[{\"etiqueta\":\"\",\"valor\":\"\",\"unidad\":\"\"}]}\nEn datos_tecnicos incluye solo magnitudes técnicas de la placa (voltaje, corriente, frecuencia, potencia, presión, peso, fases, IP, refrigerante, fecha de fabricación, norma, etc.).\n\nTexto leído:\n";
-function parseAI(txt){let t=String(txt||"").trim();const f=t.match(/```(?:json)?\s*([\s\S]*?)```/i);if(f)t=f[1];const a=t.indexOf("{"),b=t.lastIndexOf("}");if(a<0||b<=a)throw new Error("no encontré un JSON en la respuesta");
- t=t.slice(a,b+1).replace(/[“”]/g,'"').replace(/,\s*([}\]])/g,"$1");const o=JSON.parse(t);return o}
-function applyAI(o){const f=(id,v)=>{v=String(v==null?"":v).trim();if(!v)return 0;const el=$(id);if(!el.value||el.dataset.src==="ocr"){el.value=v;el.dataset.src="ocr";return 1}return 0};
- let n=f("f_marca",o.marca)+f("f_modelo",o.modelo)+f("f_serie",o.serie)+f("f_tipo",o.descripcion||o.tipo);
- const arr=Array.isArray(o.datos_tecnicos)?o.datos_tecnicos:[];let nt=0;
- for(const d of arr){const k=String(d.etiqueta||d.k||"").trim(),v=(String(d.valor==null?"":d.valor)+" "+String(d.unidad||"")).trim();if(!k||!v||v.length>40)continue;
-  const cur=getTec();if(cur.some(r=>r.k.toLowerCase()===k.toLowerCase()&&r.v.replace(/\s/g,"").toLowerCase()===v.replace(/\s/g,"").toLowerCase()))continue;
+const nk=k=>String(k).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+const AIK={marca:["marca","brand","fabricante","manufacturer","make","maker"],modelo:["modelo","model","modelono","modelnumber","referencia","ref","tipo","type","partnumber","pn","partno"],serie:["serie","serial","numeroserie","numerodeserie","nserie","noserie","serialno","serialnumber","sn","ns","nroserie"],desc:["descripcion","description","equipo","nombre","nombredelequipo","tipodeequipo","tipoequipo","equipment","partname","producto"],tec:["datostecnicos","datostecnico","tecnicos","especificaciones","especificacionestecnicas","caracteristicas","technicaldata","specs","specifications","datos","technical","datosdelaplaca","parametros"]};
+function flat(o,out,depth){out=out||[];depth=depth||0;if(depth>4||o==null)return out;
+ if(Array.isArray(o)){o.forEach(x=>flat(x,out,depth+1));return out}
+ if(typeof o==="object"){for(const k of Object.keys(o)){const v=o[k];out.push([k,v,depth]);if(v&&typeof v==="object")flat(v,out,depth+1)}}return out}
+const sv=v=>v==null?"":typeof v==="object"?"":String(v).trim();
+function pickKey(all,names){let best=null;for(const [k,v,d] of all){const n=nk(k);if(names.includes(n)){const t=sv(v);if(t&&(!best||d<best.d||(d===best.d&&names.indexOf(n)<best.i)))best={v:t,d,i:names.indexOf(n)}}}return best?best.v:""}
+function parseAI(txt){let t=String(txt||"").replace(/[\u200b\ufeff]/g,"").trim();
+ const blocks=[...t.matchAll(/```(?:json|JSON)?\s*([\s\S]*?)```/g)].map(m=>m[1]);const cands=[...blocks,t];
+ for(const c of cands){const a=c.indexOf("{"),b=c.lastIndexOf("}"),a2=c.indexOf("["),b2=c.lastIndexOf("]");
+  const tries=[];if(a>=0&&b>a)tries.push(c.slice(a,b+1));if(a2>=0&&b2>a2&&(a<0||a2<a))tries.push(c.slice(a2,b2+1));
+  for(let j of tries){j=j.replace(/[“”„]/g,'"').replace(/[‘’]/g,"'").replace(/,\s*([}\]])/g,"$1").replace(/\/\/[^\n]*$/gm,"");
+   for(const v of [j,j.replace(/'/g,'"')]){try{const o=JSON.parse(v);if(o&&typeof o==="object")return o}catch(e){}}}}
+ // respaldo: líneas "clave: valor"
+ const o={};t.split(/\n/).forEach(l=>{const m=l.match(/^[\s\-*•"]*([A-Za-zÁ-ú][A-Za-zÁ-ú \/_.]{1,30}?)["']?\s*[:=]\s*["']?(.+?)["']?,?\s*$/);if(m&&!(m[1] in o))o[m[1]]=m[2]});
+ if(Object.keys(o).length)return o;throw new Error("no encontré un JSON ni pares «clave: valor» en la respuesta")}
+function techList(o,all){let arr=[];const tk=AIK.tec;
+ for(const [k,v] of all){if(!tk.includes(nk(k)))continue;
+  if(Array.isArray(v))v.forEach(d=>{if(d&&typeof d==="object"){const kk=sv(d.etiqueta||d.label||d.parametro||d.nombre||d.name||d.k||d.dato||d.key||d.campo||Object.keys(d)[0]);const val=d.valor!==undefined||d.value!==undefined||d.v!==undefined?sv(d.valor!==undefined?d.valor:d.value!==undefined?d.value:d.v):(d.etiqueta||d.label||d.parametro||d.nombre||d.name?"":sv(d[Object.keys(d)[0]]));const un=sv(d.unidad||d.unit||d.unidades||"");arr.push([kk,(val+" "+un).trim()])}else if(typeof d==="string"){const m=d.match(/^(.{2,40}?)\s*[:=]\s*(.+)$/);if(m)arr.push([m[1],m[2]])}});
+  else if(v&&typeof v==="object")for(const kk of Object.keys(v)){const x=v[kk];if(x&&typeof x==="object"){const val=sv(x.valor!==undefined?x.valor:x.value),un=sv(x.unidad||x.unit);if(val)arr.push([kk,(val+" "+un).trim()])}else if(sv(x))arr.push([kk,sv(x)])}
+  else if(typeof v==="string")v.split(/[;\n]/).forEach(d=>{const m=d.match(/^(.{2,40}?)\s*[:=]\s*(.+)$/);if(m)arr.push([m[1],m[2]])})}
+ // si no hay sección técnica, usar claves sueltas con aspecto de magnitud
+ if(!arr.length&&Array.isArray(o)===false){const skip=new Set([].concat(...Object.values(AIK)).map(x=>x));for(const k of Object.keys(o)){if(skip.has(nk(k)))continue;const v=sv(o[k]);if(v&&v.length<=40&&/\d/.test(v))arr.push([k,v])}}
+ return arr.filter(([k,v])=>k&&v&&v.length<=40)}
+function applyAI(o){const all=flat(o);const get=n=>pickKey(all,AIK[n]);
+ const marca=get("marca"),serie=get("serie"),desc=get("desc");let modelo=pickKey(all,AIK.modelo.filter(x=>!["tipo","type","ref","referencia"].includes(x)))||get2(all);
+ function get2(a){return pickKey(a,["referencia","ref","partnumber","pn","partno","tipo","type"])}
+ const setF=(id,v,force)=>{v=sv(v);if(!v)return 0;const el=$(id);if(!el.value||el.dataset.src==="ocr"||el.dataset.src==="list"&&false||force){el.value=v;el.dataset.src="ocr";return 1}return 0};
+ const filled=[];if(setF("f_marca",marca))filled.push("marca");if(setF("f_modelo",modelo))filled.push("modelo");if(setF("f_serie",serie))filled.push("serie");if(setF("f_tipo",desc))filled.push("tipo de equipo");
+ let nt=0;for(let [k,v] of techList(o,all)){k=String(k).trim();v=String(v).replace(/\s+/g," ").trim();if(!k||!v)continue;
+  if(getTec().some(r=>r.k.toLowerCase()===k.toLowerCase()&&r.v.replace(/\s/g,"").toLowerCase()===v.replace(/\s/g,"").toLowerCase()))continue;
   let kk=k,i=2;while(getTec().some(r=>r.k.toLowerCase()===kk.toLowerCase()))kk=k+" "+i++;tecRow(kk,v);nt++}
- return {n,nt}}
+ return {n:filled.length,nt,filled,keys:[...new Set(all.map(x=>x[0]))].slice(0,14),found:{marca,modelo,serie,desc}}}
 function aiBar(){const d=document.createElement("div");d.style.cssText="margin-top:10px;padding:10px;border:1px dashed #0b5cab;border-radius:10px";
  d.innerHTML='<b>🤖 Organizar con Copilot</b> <small>(opcional; tú copias y pegas, la app no envía nada)</small><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sec sm" type="button" id="aiCopy">1) Copiar y abrir Copilot</button><button class="btn sec sm" type="button" id="aiPaste">2) Pegar respuesta</button></div><textarea id="aiTxt" class="hide" rows="5" placeholder="Pega aquí la respuesta de Copilot" style="width:100%;margin-top:6px"></textarea><button class="btn sm hide" type="button" id="aiApply" style="margin-top:6px">Aplicar respuesta</button><div id="aiMsg"></div>';
  const say=(t,ok)=>d.querySelector("#aiMsg").innerHTML='<div class="msg '+(ok?"ok":"err")+'">'+t+'</div>';
- const run=txt=>{try{const r=applyAI(parseAI(txt));say("Listo: "+r.n+" campo(s) y "+r.nt+" dato(s) técnicos agregados. Verifica contra la foto; no se cambió lo que ya escribiste.",true);d.querySelector("#aiTxt").classList.add("hide");d.querySelector("#aiApply").classList.add("hide")}catch(e){say("No pude leer la respuesta: "+String(e.message).replace(/</g,"&lt;")+". Pégala en el cuadro y toca «Aplicar respuesta».");d.querySelector("#aiTxt").classList.remove("hide");d.querySelector("#aiApply").classList.remove("hide")}};
+ const run=txt=>{try{const r=applyAI(parseAI(txt));{const f=r.found,kept=[["marca",f.marca,"f_marca"],["modelo",f.modelo,"f_modelo"],["serie",f.serie,"f_serie"]].filter(x=>x[1]&&!r.filled.includes(x[0])).map(x=>x[0]+" (ya tenías «"+$(x[2]).value+"»)");
+ say((r.n||r.nt?"Listo: ":"No se llenó nada. ")+(r.filled.length?"llené "+r.filled.join(", ")+"; ":"")+r.nt+" dato(s) técnico(s) agregado(s)."+(kept.length?" Respeté lo que ya escribiste: "+kept.join(", ")+".":"")+(r.n||r.nt?" Verifica contra la foto.":" Claves que vi en la respuesta: "+r.keys.join(", ")+"."),!!(r.n||r.nt))};d.querySelector("#aiTxt").classList.add("hide");d.querySelector("#aiApply").classList.add("hide")}catch(e){say("No pude leer la respuesta: "+String(e.message).replace(/</g,"&lt;")+". Pégala en el cuadro y toca «Aplicar respuesta».");d.querySelector("#aiTxt").classList.remove("hide");d.querySelector("#aiApply").classList.remove("hide")}};
  d.querySelector("#aiCopy").onclick=async()=>{const text=AI_PROMPT+rawText;let ok=false;try{await navigator.clipboard.writeText(text);ok=true}catch(e){}
   if(!ok){const ta=d.querySelector("#aiTxt");ta.value=text;ta.classList.remove("hide");ta.select();try{ok=document.execCommand("copy")}catch(e){}ta.value="";ta.classList.add("hide")}
   say(ok?"Copiado. En Copilot pega (mantén pulsado → Pegar), envía y copia su respuesta; vuelve aquí y toca «2) Pegar respuesta».":"No pude copiar automáticamente.",ok);window.open("https://copilot.microsoft.com","_blank")};
  d.querySelector("#aiPaste").onclick=async()=>{let t="";try{t=await navigator.clipboard.readText()}catch(e){}
-  if(t&&/\{/.test(t))run(t);else{const ta=d.querySelector("#aiTxt");ta.classList.remove("hide");d.querySelector("#aiApply").classList.remove("hide");say("No pude leer el portapapeles (o no hay JSON). Pega la respuesta en el cuadro y toca «Aplicar respuesta».")}};
+  if(t&&/[{:]/.test(t))run(t);else{const ta=d.querySelector("#aiTxt");ta.classList.remove("hide");d.querySelector("#aiApply").classList.remove("hide");say("No pude leer el portapapeles (o no hay JSON). Pega la respuesta en el cuadro y toca «Aplicar respuesta».")}};
  d.querySelector("#aiApply").onclick=()=>run(d.querySelector("#aiTxt").value);return d}
 /* ---------- recorte de la placa ---------- */
 let cropBlob=null,cropRect=null,cropCv=null,cropDrag=null;
