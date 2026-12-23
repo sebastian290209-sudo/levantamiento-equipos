@@ -36,7 +36,7 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 <noscript><div style="background:#fff3cd;padding:14px">Este visor no ejecuta JavaScript. Abre la aplicación con Chrome o Safari.</div></noscript>
 <div id="boot">⏳ Cargando… Si este mensaje no desaparece, el visor donde abriste el archivo (WhatsApp, correo, Archivos, vista previa) no ejecuta la aplicación. Ábrela desde el enlace HTTPS o con Chrome / Safari.</div>
 <script>window.addEventListener("error",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+(e.message||e)+" — toma captura y envíala para corregirlo."}});window.addEventListener("unhandledrejection",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+((e.reason&&e.reason.message)||e.reason)}});</script>
-<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v19</small></h1>
+<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v20</small></h1>
 <nav><button id="nForm" class="on">Nuevo</button><button id="nList">Registros (<span id="cnt">0</span>)</button><button id="nExp">Exportar</button></nav></header>
 <main>
 <section id="vForm">
@@ -80,8 +80,9 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 <div class="catbox" id="accBox"><label>Acción en SAP PM</label><select id="f_accion"><option value="">— elegir —</option><option>Creación</option><option>Modificación</option><option>Eliminación</option></select>
 <div id="crBox" class="hide" style="margin-top:8px;padding:8px;border:1px dashed #b8860b;border-radius:10px;background:#fffaf0">
 <b>Equipo nuevo: nombre y TAG sugeridos</b>
-<div class="row"><div><label>Ubicación / servicio (para el nombre)</label><input id="f_nomloc" placeholder="Ej. CENT FRIO, SUB4"></div><div><label>Identificador</label><input id="f_nomid" placeholder="Ej. #1, 01"></div></div>
-<label>TAG sugerido <small>(toca uno)</small></label><div class="chips" id="sg_tag"></div>
+<div class="row"><div><label>Ubicación / servicio (para el nombre)</label><input id="f_nomloc" placeholder="Ej. CENT FRIO, SUB4"></div><div><label>Identificador <small>(sugerido)</small></label><input id="f_nomid" placeholder="Ej. #1, 01"></div></div>
+<div class="chips" id="sg_loc"></div>
+<label>TAG sugerido <small>(se llena solo; toca otro o escríbelo arriba)</small></label><div class="chips" id="sg_tag"></div>
 <label>Nombre propuesto <small id="nameCnt"></small></label><input id="f_nomprop" autocapitalize="characters" placeholder="TIPO UBICACIÓN ID DATO TAG (máx. 40)">
 <label>Así se llaman equipos parecidos del listado <small>(toca uno para copiar su estilo)</small></label><div class="chips" id="sg_ref"></div>
 <div id="crMsg"></div></div></div>
@@ -380,6 +381,12 @@ function renderLearn(){const c=$("learnList");if(!c)return;c.innerHTML="";$("lea
   d.append(i,t,b);c.appendChild(d)})}
 $("learnDl").onclick=()=>{const o=JSON.parse(JSON.stringify(RUL||{version:1,abreviaturas:[]}));o.abreviaturas=(o.abreviaturas||[]).filter(a=>!a.sugerida).concat(LEARN.filter(x=>!x.tmp).map(a=>({abrev:a.abrev,significado:a.significado,auto:true,variantes:[a.significado],sugerida:true})));
  const bl=new Blob([JSON.stringify(o,null,1)],{type:"application/json"}),u=URL.createObjectURL(bl),l=document.createElement("a");l.href=u;l.download="reglas_sap_pm_con_sugeridas.json";document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),3000)};
+function renderLocSug(){if(!RULIDX)rulBuild();const el=$("f_nomloc"),c=$("sg_loc");c.innerHTML="";const v=el.value,ws=v.split(/\s+/).filter(Boolean);if(!ws.length||!RULIDX)return;const seen=new Set();
+ const add=(label,from,n,ab)=>{if(seen.has(label))return;seen.add(label);const sp=document.createElement("span");sp.className="chip";sp.textContent="✂ "+label;
+  sp.onclick=()=>{const w2=el.value.split(/\s+/).filter(Boolean);w2.splice(from,n,ab);el.value=w2.join(" ");el.dataset.src="user";$("f_nomprop").dataset.src="";updateCreation()};c.appendChild(sp)};
+ const nw=ws.map(w=>nrm(w));let k=0;
+ for(const r of RULIDX){const L=r.w.length;for(let i=0;i+L<=nw.length;i++){if(r.w.every((x,j)=>nw[i+j]===x)&&ws.slice(i,i+L).join(" ").length>r.ab.length)add(ws.slice(i,i+L).join(" ")+" → "+r.ab,i,L,r.ab)}}
+ const last=nw[nw.length-1];if(last&&last.length>=3&&!/\s$/.test(v)){for(const r of RULIDX){if(r.w.length===1&&r.w[0].startsWith(last)&&r.w[0]!==last&&k<4&&!seen.has(r.ab)){k++;add(r.w[0]+" → "+r.ab,ws.length-1,1,r.ab)}}}}
 async function updateCreation(){const acc=$("f_accion").value,box=$("crBox");box.classList.toggle("hide",!(acc==="Creación"&&!compOf));if(acc!=="Creación"||compOf)return;
  const nm=composeName();const tmpA=LEARN.filter(x=>x.tmp);const np=$("f_nomprop");if(np.dataset.src!=="user")np.value=nm.txt;const L=np.value.length;
  $("nameCnt").innerHTML=`<b style="color:${L<=nm.max?"#0a7a3d":"#b3261e"}">${L}/${nm.max} ${L<=nm.max?"OK":"excede"}</b>`+(nm.note&&np.dataset.src!=="user"?" · "+nm.note:"");
@@ -391,9 +398,17 @@ async function updateCreation(){const acc=$("f_accion").value,box=$("crBox");box
  const ev=new Set(toks([$("f_tipo").value,splitCT($("f_tobjeto").value)[1],$("f_nomloc").value].join(" ")));const tob=splitCT($("f_tobjeto").value)[0].toUpperCase();
  const df={};Object.values(idx).forEach(P=>P.toks.forEach(w=>df[w]=(df[w]||0)+1));
  const rank=Object.entries(idx).map(([pf,P])=>{let sc=0;ev.forEach(w=>{if(P.toks.has(w))sc+=1/df[w]});if(tob&&P.tipos.has(tob))sc+=2;return {pf,P,sc}}).filter(x=>x.sc>0).sort((a,b)=>b.sc-a.sc).slice(0,3);
+ // TAG automático: solo si está vacío o lo puso la app antes
+ const feq=$("f_eq");if(rank.length&&(!curTag||feq.dataset.src==="auto")&&feq.dataset.src!=="user"){const nt=rank[0].pf+"-"+String(rank[0].P.max+1).padStart(4,"0");if(nt!==curTag){curTag=nt;feq.value=nt;feq.dataset.src="auto";renderPhotos();const m2=composeName();if($("f_nomprop").dataset.src!=="user")$("f_nomprop").value=m2.txt}}
+ // identificador sugerido: último número usado por ese prefijo (en la misma ubicación si coincide) + 1
+ const pfx=(String(curTag).match(/^([A-Z]+)-/)||[])[1]||(rank[0]&&rank[0].pf);const nid=$("f_nomid");
+ if(pfx&&idx[pfx]&&(!nid.value||nid.dataset.src==="auto")){const lt=new Set(toks($("f_nomloc").value));let mx=0,hit=0;const grp=idx[pfx].names;const sub=lt.size?grp.filter(e=>toks(stripTag(e.n)).some(w=>lt.has(w))):[];
+  for(const e of (sub.length?sub:grp)){const t=stripTag(e.n).toUpperCase();const mm=t.match(/#\s?(\d{1,3})\b/)||t.match(/\bT-?(\d{1,3})\b/)||t.match(/\b(\d{1,2})\b(?!\s?(KVA|KW|HP|V|HZ|TR|A|MVA)\b)/);if(mm){mx=Math.max(mx,+mm[1]);hit++}}
+  const v="#"+(mx+1);if(nid.value!==v){nid.value=v;nid.dataset.src="auto";const m3=composeName();if($("f_nomprop").dataset.src!=="user")$("f_nomprop").value=m3.txt}}
+ renderLocSug();
  const c=$("sg_tag");c.innerHTML="";
  rank.forEach(x=>{const tag=x.pf+"-"+String(x.P.max+1).padStart(4,"0");const sp=document.createElement("span");sp.className="chip"+(curTag===tag?" on":"");sp.textContent="💡 "+tag+" ("+x.P.n+" "+x.pf+" en el listado)";
-  sp.onclick=()=>{curTag=tag;$("f_eq").value=tag;$("f_nomprop").dataset.src="";renderPhotos();updateCreation()};c.appendChild(sp)});
+  sp.onclick=()=>{curTag=tag;$("f_eq").value=tag;$("f_eq").dataset.src="user";$("f_nomprop").dataset.src="";renderPhotos();updateCreation()};c.appendChild(sp)});
  if(!rank.length)c.innerHTML="<small>Escribe el tipo de equipo (descripción) para sugerir el prefijo, o escribe el TAG arriba.</small>";
  else if(curTag&&used.has(curTag)&&EQMAP[curTag]){$("crMsg").innerHTML='<div class="msg err">Ese TAG ya existe en el listado.</div>'}else $("crMsg").innerHTML="";
  if(tmpA.length)$("crMsg").innerHTML+='<div class="msg">Abreviaturas sugeridas nuevas: '+tmpA.map(a=>"<b>"+a.abrev+"</b> = "+a.significado).join(", ")+' (se guardan al salir del campo o guardar)</div>'
@@ -403,7 +418,7 @@ async function updateCreation(){const acc=$("f_accion").value,box=$("crBox");box
   sp.onclick=()=>{const t=curTag||"XXXX";$("f_nomprop").value=(stripTag(x.e.n)+" "+t).trim();$("f_nomprop").dataset.src="user";updateCreation()};r.appendChild(sp)});
  if(!ref.length)r.innerHTML="<small>Sin equipos parecidos en el listado cargado.</small>"}
 ["f_tipo","f_nomloc","f_nomid"].forEach(i=>$(i).addEventListener("change",()=>{if($("f_accion").value==="Creación"){commitLearn();updateCreation()}}));
-["f_tipo","f_nomloc","f_nomid"].forEach(i=>$(i).addEventListener("input",()=>{if(i!=="f_tipo")$("f_nomprop").dataset.src="";updateCreation()}));
+["f_tipo","f_nomloc","f_nomid"].forEach(i=>$(i).addEventListener("input",()=>{if(i!=="f_tipo")$("f_nomprop").dataset.src="";if(i==="f_nomid")$("f_nomid").dataset.src=$("f_nomid").value?"user":"auto";updateCreation()}));
 $("f_nomprop").addEventListener("input",()=>{$("f_nomprop").dataset.src="user";updateCreation()});
 $("f_accion").addEventListener("change",()=>{$("f_accion").dataset.src="user";updateCreation()});
 /* ---------- Organizar con Copilot (copiar / pegar, sin claves ni APIs) ---------- */
@@ -741,9 +756,9 @@ $("scanClose").onclick=stopScan;
 /* ---------- listado de equipos ---------- */
 const fields=["activo","accion","nomloc","nomid","nomprop","tipo","tequipo","tobjeto","perfil","marca","modelo","serie","usuario","ubic","estado","obs"];
 fields.forEach(k=>$("f_"+k).addEventListener("input",ev=>{ev.target.dataset.src="user"}));
-$("f_eq").addEventListener("change",()=>{if(compOf)return;const k=$("f_eq").value.split(" — ")[0].trim().toUpperCase();if(EQMAP[k])selectEq(k,false);else if(!k)selectEq("",false)});
+$("f_eq").addEventListener("change",()=>{if(compOf)return;const k=$("f_eq").value.split(" — ")[0].trim().toUpperCase();if(EQMAP[k]){$("f_eq").dataset.src="list";selectEq(k,false)}else if(!k){$("f_eq").dataset.src="";selectEq("",false)}else if($("f_accion").value==="Creación"&&/^[A-Z]+-\d+$/.test(k)){curTag=k;$("f_eq").value=k;$("f_eq").dataset.src="user";renderPhotos();$("f_nomprop").dataset.src="";updateCreation()}});
 $("detTag").onclick=()=>{if(!photos[0]){$("ocrMsg").innerHTML='<div class="msg err">Primero toma la foto 1.</div>';return}runOCR(photos[0].blob,0)};
-async function selectEq(tag,auto){curTag=tag;const e=EQMAP[tag];
+async function selectEq(tag,auto){curTag=tag;if(tag)$("f_eq").dataset.src="list";const e=EQMAP[tag];
  if(!e){$("eqInfo").innerHTML="";$("f_eq").value="";renderPhotos();return}
  $("f_eq").value=e.t+" — "+e.n;
  const ex=(await all()).find(r=>r.tag===tag&&r.id!==editingId);
@@ -803,7 +818,7 @@ $("saveBtn").onclick=async()=>{const m=$("saveMsg");const miss=[];
  fields.forEach(k=>o[k]=$("f_"+k).value.trim());if(editingId)o.id=editingId;
  commitLearn();if(o.accion==="Creación"&&!compOf&&$("f_nomprop").value.trim())o.nombre=$("f_nomprop").value.trim();
  await put(o);m.innerHTML='<div class="msg ok">✔ Equipo guardado.</div>';clearForm(false);refresh();eqProgress()};
-function clearForm(msg=true){$("crBox").classList.add("hide");compOf=null;curOfi="";setCompBar();setTec([]);showRaw("");curTag="";$("f_eq").value="";$("eqInfo").innerHTML="";photos=[null,null,null,null];extras=[];editingId=null;fields.forEach(k=>{const e=$("f_"+k);if(e.tagName==="SELECT")e.selectedIndex=0;else{e.value="";e.dataset.src=""}});$("sug").innerHTML="";$("ocrMsg").innerHTML="";if(msg)$("saveMsg").innerHTML="";renderPhotos()}
+function clearForm(msg=true){$("f_eq").dataset.src="";$("f_nomid").dataset.src="auto";$("sg_loc").innerHTML="";$("crBox").classList.add("hide");compOf=null;curOfi="";setCompBar();setTec([]);showRaw("");curTag="";$("f_eq").value="";$("eqInfo").innerHTML="";photos=[null,null,null,null];extras=[];editingId=null;fields.forEach(k=>{const e=$("f_"+k);if(e.tagName==="SELECT")e.selectedIndex=0;else{e.value="";e.dataset.src=""}});$("sug").innerHTML="";$("ocrMsg").innerHTML="";if(msg)$("saveMsg").innerHTML="";renderPhotos()}
 $("clearBtn").onclick=()=>clearForm();
 async function refresh(){$("cnt").textContent=(await all()).length;eqProgress()}
 /* ---------- lista ---------- */
@@ -865,7 +880,7 @@ renderPhotos();
 try{setEquipos(JSON.parse(localStorage.getItem("lev_equipos")||"[]"),false)}catch(e){setEquipos([],false)}
 $("boot").style.display="none";
 try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register("sw.js").then(function(reg){reg.update&&reg.update();reg.addEventListener("updatefound",function(){var w=reg.installing;if(w)w.addEventListener("statechange",function(){if(w.state==="installed"&&navigator.serviceWorker.controller)newVer()})})}).catch(function(){});var had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener("controllerchange",function(){if(had)newVer();had=true})}}catch(e){}
-const APP_V="lev-v19";$("appV").textContent=APP_V.replace("lev-","");
+const APP_V="lev-v20";$("appV").textContent=APP_V.replace("lev-","");
 $("updApp").onclick=async()=>{const m=$("updMsg");m.innerHTML='<div class="msg">Buscando…</div>';
  try{const r=await fetch("sw.js?_="+Date.now(),{cache:"no-store"});const v=((await r.text()).match(/const V="([^"]+)"/)||[])[1];
   if(v===APP_V){m.innerHTML='<div class="msg ok">Ya tienes la última versión ('+v.replace("lev-","")+').</div>';return}
