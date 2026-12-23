@@ -36,7 +36,7 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 <noscript><div style="background:#fff3cd;padding:14px">Este visor no ejecuta JavaScript. Abre la aplicación con Chrome o Safari.</div></noscript>
 <div id="boot">⏳ Cargando… Si este mensaje no desaparece, el visor donde abriste el archivo (WhatsApp, correo, Archivos, vista previa) no ejecuta la aplicación. Ábrela desde el enlace HTTPS o con Chrome / Safari.</div>
 <script>window.addEventListener("error",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+(e.message||e)+" — toma captura y envíala para corregirlo."}});window.addEventListener("unhandledrejection",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+((e.reason&&e.reason.message)||e.reason)}});</script>
-<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v17</small></h1>
+<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v18</small></h1>
 <nav><button id="nForm" class="on">Nuevo</button><button id="nList">Registros (<span id="cnt">0</span>)</button><button id="nExp">Exportar</button></nav></header>
 <main>
 <section id="vForm">
@@ -58,6 +58,7 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 <textarea id="catPaste" rows="4" placeholder="Pega aquí las filas copiadas de Excel (código [Tab] texto)" style="width:100%"></textarea>
 <button class="btn sm" type="button" id="catAdd">Agregar al catálogo</button> <button class="btn sec sm" type="button" id="catDl">⬇ Descargar JSON completo</button></div>
 <div style="margin-top:8px"><button class="btn sec sm" type="button" id="rulImp">📏 Cargar reglas SAP (JSON)</button><input type="file" id="rulFile" class="hide" accept=".json,application/json"> <small id="rulInfo"></small></div>
+<details style="margin-top:8px"><summary>Abreviaturas sugeridas por la app <span id="learnN"></span></summary><small>Se crean solas cuando una palabra no está en el diccionario del documento y el nombre pasa de 40. El diccionario del documento tiene prioridad. Puedes editarlas o borrarlas.</small><div id="learnList"></div><button class="btn sec sm" type="button" id="learnDl">⬇ Descargar reglas + sugeridas</button></details>
 <div id="catMsg"></div></details>
 </div>
 <div class="card">
@@ -331,20 +332,29 @@ $("f_tobjeto").addEventListener("change",()=>{$("f_tobjeto").dataset.src="user";
 let RUL=null,RULIDX=null;
 try{RUL=JSON.parse(localStorage.getItem("lev_reglas")||"null")}catch(e){}
 const MAXN=()=>(RUL&&RUL.descripcion_corta&&RUL.descripcion_corta.max)||40;
-function rulBuild(){RULIDX=[];if(!RUL||!RUL.abreviaturas)return;const pend=new Set((RUL.siglas_pendientes||[]).map(x=>x.toUpperCase()));
+let LEARN=[];try{LEARN=JSON.parse(localStorage.getItem("lev_abrev_sug")||"[]")}catch(e){}
+const saveLearn=()=>{try{localStorage.setItem("lev_abrev_sug",JSON.stringify(LEARN.filter(x=>!x.tmp)))}catch(e){}};
+function usedAbs(){const u=new Set();(RUL&&RUL.abreviaturas||[]).forEach(a=>u.add(String(a.abrev).toUpperCase()));(RUL&&RUL.siglas_pendientes||[]).forEach(a=>u.add(String(a).toUpperCase()));LEARN.forEach(a=>u.add(a.abrev.toUpperCase()));EQUIPOS.forEach(e=>{const m=String(e.t).match(/^([A-Z]+)-/);if(m)u.add(m[1])});return u}
+function sugAb(word){const w=nrm(word).toUpperCase().replace(/[^A-Z0-9Ñ]/g,"");if(w.length<5)return"";const u=usedAbs(),sk=n=>(w[0]+w.slice(1).replace(/[AEIOU]/g,"")).slice(0,n);
+ for(const c of [w.slice(0,4),sk(4),w.slice(0,5),sk(5),w.slice(0,6),sk(6)])if(c&&c.length<w.length&&!u.has(c))return c;return""}
+function rulBuild(){RULIDX=[];LEARN.forEach(a=>{const w=nrm(a.significado).split(/[^a-z0-9ñ\-]+/).filter(Boolean);if(w.length)RULIDX.push({ab:a.abrev.toUpperCase(),w})});if(!RUL||!RUL.abreviaturas)return;const pend=new Set((RUL.siglas_pendientes||[]).map(x=>x.toUpperCase()));
  for(const a of RUL.abreviaturas){if(a.auto===false||a.preferida===false||a.contextual||pend.has(String(a.abrev).toUpperCase()))continue;
   for(const v of (a.variantes||[a.significado])){const w=nrm(v).split(/[^a-z0-9ñ\-]+/).filter(Boolean);if(w.length)RULIDX.push({ab:a.abrev.toUpperCase(),w})}}
  RULIDX.sort((x,y)=>y.w.length-x.w.length)}
 function rulInfo(){$("rulInfo").textContent=RUL?"("+((RUL.abreviaturas||[]).filter(a=>a.auto!==false).length)+" abreviaturas cargadas)":"(sin cargar)"}
-rulInfo();
+rulInfo();setTimeout(renderLearn,0);
 $("rulImp").onclick=()=>$("rulFile").click();
 $("rulFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{const o=JSON.parse((await f.text()).replace(/^\ufeff/,""));if(!o.abreviaturas&&!o.descripcion_corta)throw new Error("no parece un archivo de reglas (faltan abreviaturas)");RUL=o;RULIDX=null;try{localStorage.setItem("lev_reglas",JSON.stringify(o))}catch(_){}rulInfo();$("catMsg").innerHTML='<div class="msg ok">✔ Reglas cargadas.</div>';updateCreation()}catch(er){$("catMsg").innerHTML='<div class="msg err">No se pudo leer: '+String(er.message).replace(/</g,"&lt;")+'</div>'}};
 // compactar el texto con el diccionario hasta que quepa en el presupuesto
-function abbrevFit(text,budget){if(!RULIDX)rulBuild();let toks_=text.split(/\s+/).filter(Boolean);const len=a=>a.join(" ").length;
+function abbrevFit(text,budget){LEARN=LEARN.filter(x=>!x.tmp);RULIDX=null;rulBuild();let toks_=text.split(/\s+/).filter(Boolean);const len=a=>a.join(" ").length;
  while(len(toks_)>budget){let best=null;const nt=toks_.map(w=>nrm(w));
   for(const r of RULIDX){for(let i=0;i+r.w.length<=nt.length;i++){let ok=true;for(let j=0;j<r.w.length;j++)if(nt[i+j]!==r.w[j]){ok=false;break}if(!ok)continue;
    const saved=toks_.slice(i,i+r.w.length).join(" ").length-r.ab.length;if(saved>0&&(!best||saved>best.saved))best={i,n:r.w.length,ab:r.ab,saved}}}
-  if(!best)break;toks_.splice(best.i,best.n,best.ab)}
+  if(!best){// sin abreviatura en el diccionario: sugerir una para la palabra más larga
+   const pend=new Set((RUL&&RUL.siglas_pendientes||[]).map(x=>x.toUpperCase()));let k=-1,L=0;
+   toks_.forEach((w,i)=>{if(w.length>L&&w.length>=5&&!/[#\d]/.test(w)&&!pend.has(w.toUpperCase())&&!/^[A-Z]{2,6}-\d+$/.test(w)&&!usedAbs().has(w.toUpperCase())){k=i;L=w.length}});
+   if(k<0)break;const ab=sugAb(toks_[k]);if(!ab)break;const sig=toks_[k].toLowerCase();LEARN.push({abrev:ab,significado:sig,sugerida:true,tmp:true});RULIDX.push({ab,w:[nrm(sig)]});continue}
+  toks_.splice(best.i,best.n,best.ab)}
  return toks_.join(" ")}
 function datoTec(){const rows=getTec();const g=re=>rows.find(r=>re.test(r.k)&&/\d/.test(r.v)&&/(kva|kw|hp|tr|kv|v)\b/i.test(r.v.replace(/\s/g,"")+" "));
  const r=g(/potencia aparente/i)||g(/^potencia|^capacidad/i)||rows.find(r=>/^(tensi[oó]n nominal|voltaje)/i.test(r.k)&&/\d/.test(r.v));if(!r)return"";
@@ -358,8 +368,17 @@ function composeName(){const tag=curTag||"XXXX",up=v=>String(v||"").toUpperCase(
  return {txt,len:txt.length,max,note}}
 async function usedTags(){const s=new Set(EQUIPOS.map(e=>e.t));(await all()).forEach(r=>{if(r.tag)s.add(r.tag)});return s}
 const stripTag=n=>String(n||"").replace(/\s*\b[A-Z]{2,6}-\d{3,5}\s*$/,"").trim();
+function commitLearn(){if(LEARN.some(x=>x.tmp)){LEARN.forEach(x=>delete x.tmp);saveLearn();renderLearn()}}
+function renderLearn(){const c=$("learnList");if(!c)return;c.innerHTML="";$("learnN").textContent="("+LEARN.filter(x=>!x.tmp).length+")";
+ LEARN.filter(x=>!x.tmp).forEach(a=>{const d=document.createElement("div");d.style.cssText="display:flex;gap:6px;align-items:center;margin:3px 0";
+  const i=document.createElement("input");i.value=a.abrev;i.style.cssText="width:90px;text-transform:uppercase";i.onchange=()=>{const v=i.value.trim().toUpperCase();if(!v||(usedAbs().has(v)&&v!==a.abrev)){i.value=a.abrev;return}a.abrev=v;saveLearn();RULIDX=null};
+  const t=document.createElement("span");t.textContent="= "+a.significado+" (sugerida)";t.style.flex="1";
+  const b=document.createElement("button");b.className="btn sec sm";b.type="button";b.textContent="🗑";b.onclick=()=>{LEARN=LEARN.filter(x=>x!==a);saveLearn();RULIDX=null;renderLearn();updateCreation()};
+  d.append(i,t,b);c.appendChild(d)})}
+$("learnDl").onclick=()=>{const o=JSON.parse(JSON.stringify(RUL||{version:1,abreviaturas:[]}));o.abreviaturas=(o.abreviaturas||[]).filter(a=>!a.sugerida).concat(LEARN.filter(x=>!x.tmp).map(a=>({abrev:a.abrev,significado:a.significado,auto:true,variantes:[a.significado],sugerida:true})));
+ const bl=new Blob([JSON.stringify(o,null,1)],{type:"application/json"}),u=URL.createObjectURL(bl),l=document.createElement("a");l.href=u;l.download="reglas_sap_pm_con_sugeridas.json";document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),3000)};
 async function updateCreation(){const acc=$("f_accion").value,box=$("crBox");box.classList.toggle("hide",!(acc==="Creación"&&!compOf));if(acc!=="Creación"||compOf)return;
- const nm=composeName();const np=$("f_nomprop");if(np.dataset.src!=="user")np.value=nm.txt;const L=np.value.length;
+ const nm=composeName();const tmpA=LEARN.filter(x=>x.tmp);const np=$("f_nomprop");if(np.dataset.src!=="user")np.value=nm.txt;const L=np.value.length;
  $("nameCnt").innerHTML=`<b style="color:${L<=nm.max?"#0a7a3d":"#b3261e"}">${L}/${nm.max} ${L<=nm.max?"OK":"excede"}</b>`+(nm.note&&np.dataset.src!=="user"?" · "+nm.note:"");
  const used=await usedTags();const idx={};
  for(const e of EQUIPOS){const m=String(e.t).match(/^([A-Z]+)-(\d+)$/);if(!m)continue;const P=idx[m[1]]=idx[m[1]]||{max:0,n:0,toks:new Set(),tipos:new Set(),names:[]};P.n++;P.max=Math.max(P.max,+m[2]);P.tipos.add(String(e.tipo||"").toUpperCase());P.names.push(e);toks(stripTag(e.n)).forEach(w=>P.toks.add(w))}
@@ -374,11 +393,13 @@ async function updateCreation(){const acc=$("f_accion").value,box=$("crBox");box
   sp.onclick=()=>{curTag=tag;$("f_eq").value=tag;$("f_nomprop").dataset.src="";renderPhotos();updateCreation()};c.appendChild(sp)});
  if(!rank.length)c.innerHTML="<small>Escribe el tipo de equipo (descripción) para sugerir el prefijo, o escribe el TAG arriba.</small>";
  else if(curTag&&used.has(curTag)&&EQMAP[curTag]){$("crMsg").innerHTML='<div class="msg err">Ese TAG ya existe en el listado.</div>'}else $("crMsg").innerHTML="";
+ if(tmpA.length)$("crMsg").innerHTML+='<div class="msg">Abreviaturas sugeridas nuevas: '+tmpA.map(a=>"<b>"+a.abrev+"</b> = "+a.significado).join(", ")+' (se guardan al salir del campo o guardar)</div>'
  // referencias del listado: nombres parecidos
  const ref=EQUIPOS.map(e=>{const tk=new Set(toks(stripTag(e.n)));let m=0;ev.forEach(w=>{if(tk.has(w))m++});return {e,m,sc:m/Math.sqrt(tk.size||1)}}).filter(x=>x.m>0).sort((a,b)=>b.sc-a.sc).slice(0,3);
  const r=$("sg_ref");r.innerHTML="";ref.forEach(x=>{const sp=document.createElement("span");sp.className="chip";sp.textContent=x.e.n;sp.title="Copiar este estilo";
   sp.onclick=()=>{const t=curTag||"XXXX";$("f_nomprop").value=(stripTag(x.e.n)+" "+t).trim();$("f_nomprop").dataset.src="user";updateCreation()};r.appendChild(sp)});
  if(!ref.length)r.innerHTML="<small>Sin equipos parecidos en el listado cargado.</small>"}
+["f_tipo","f_nomloc","f_nomid"].forEach(i=>$(i).addEventListener("change",()=>{if($("f_accion").value==="Creación"){commitLearn();updateCreation()}}));
 ["f_tipo","f_nomloc","f_nomid"].forEach(i=>$(i).addEventListener("input",()=>{if(i!=="f_tipo")$("f_nomprop").dataset.src="";updateCreation()}));
 $("f_nomprop").addEventListener("input",()=>{$("f_nomprop").dataset.src="user";updateCreation()});
 $("f_accion").addEventListener("change",()=>{$("f_accion").dataset.src="user";updateCreation()});
@@ -776,7 +797,7 @@ $("saveBtn").onclick=async()=>{const m=$("saveMsg");const miss=[];
  await Promise.all([...photos,...extras].map(p=>p&&p.tp));if(!$("f_accion").value)$("f_accion").value=EQMAP[curTag]&&!compOf?"Modificación":"Creación";const E=compOf?{}:(EQMAP[curTag]||{});const o={thumb:photos[0]&&photos[0].thumb||null,ocr:rawText,tec:getTec(),fecha:new Date().toISOString(),tag:curTag,nombre:E.n||"",sede:E.sede||"",ut:E.ut||"",fotos:[...photos,...extras].filter(Boolean).map(p=>p.blob),tagOficial:curOfi};
  if(compOf){o.padre=compOf.tag;o.sede=compOf.sede||"";o.ut=compOf.ut||"";o.nombre=((compOf.nombre||compOf.tag)+" › "+($("f_tipo").value.trim()||"Componente")).slice(0,120)}
  fields.forEach(k=>o[k]=$("f_"+k).value.trim());if(editingId)o.id=editingId;
- if(o.accion==="Creación"&&!compOf&&$("f_nomprop").value.trim())o.nombre=$("f_nomprop").value.trim();
+ commitLearn();if(o.accion==="Creación"&&!compOf&&$("f_nomprop").value.trim())o.nombre=$("f_nomprop").value.trim();
  await put(o);m.innerHTML='<div class="msg ok">✔ Equipo guardado.</div>';clearForm(false);refresh();eqProgress()};
 function clearForm(msg=true){$("crBox").classList.add("hide");compOf=null;curOfi="";setCompBar();setTec([]);showRaw("");curTag="";$("f_eq").value="";$("eqInfo").innerHTML="";photos=[null,null,null,null];extras=[];editingId=null;fields.forEach(k=>{const e=$("f_"+k);if(e.tagName==="SELECT")e.selectedIndex=0;else{e.value="";e.dataset.src=""}});$("sug").innerHTML="";$("ocrMsg").innerHTML="";if(msg)$("saveMsg").innerHTML="";renderPhotos()}
 $("clearBtn").onclick=()=>clearForm();
@@ -840,7 +861,7 @@ renderPhotos();
 try{setEquipos(JSON.parse(localStorage.getItem("lev_equipos")||"[]"),false)}catch(e){setEquipos([],false)}
 $("boot").style.display="none";
 try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register("sw.js").then(function(reg){reg.update&&reg.update();reg.addEventListener("updatefound",function(){var w=reg.installing;if(w)w.addEventListener("statechange",function(){if(w.state==="installed"&&navigator.serviceWorker.controller)newVer()})})}).catch(function(){});var had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener("controllerchange",function(){if(had)newVer();had=true})}}catch(e){}
-const APP_V="lev-v17";$("appV").textContent=APP_V.replace("lev-","");
+const APP_V="lev-v18";$("appV").textContent=APP_V.replace("lev-","");
 $("updApp").onclick=async()=>{const m=$("updMsg");m.innerHTML='<div class="msg">Buscando…</div>';
  try{const r=await fetch("sw.js?_="+Date.now(),{cache:"no-store"});const v=((await r.text()).match(/const V="([^"]+)"/)||[])[1];
   if(v===APP_V){m.innerHTML='<div class="msg ok">Ya tienes la última versión ('+v.replace("lev-","")+').</div>';return}
