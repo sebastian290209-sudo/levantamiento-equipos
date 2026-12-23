@@ -36,7 +36,7 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 <noscript><div style="background:#fff3cd;padding:14px">Este visor no ejecuta JavaScript. Abre la aplicación con Chrome o Safari.</div></noscript>
 <div id="boot">⏳ Cargando… Si este mensaje no desaparece, el visor donde abriste el archivo (WhatsApp, correo, Archivos, vista previa) no ejecuta la aplicación. Ábrela desde el enlace HTTPS o con Chrome / Safari.</div>
 <script>window.addEventListener("error",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+(e.message||e)+" — toma captura y envíala para corregirlo."}});window.addEventListener("unhandledrejection",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+((e.reason&&e.reason.message)||e.reason)}});</script>
-<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v14</small></h1>
+<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v15</small></h1>
 <nav><button id="nForm" class="on">Nuevo</button><button id="nList">Registros (<span id="cnt">0</span>)</button><button id="nExp">Exportar</button></nav></header>
 <main>
 <section id="vForm">
@@ -672,7 +672,9 @@ $("q").oninput=renderList;
 const HEAD=["Fecha","TAG","TAG padre","Tipo de componente","TAG oficial","Nombre","Sede","UT","Código de activo","Tipo","Marca","Modelo","Número de serie","Usuario","Ubicación","Estado","Observaciones","Datos técnicos","Texto leído de la placa","Fotos"];
 const safe=s=>(s||"sin-codigo").replace(/[^\w\-]+/g,"_");
 const PN=["Vista general","Vista posterior","Vista lateral o conexiones","Placa"];
-const photoNames=(r,n)=>r.fotos.map((b,i)=>`${n}/${i<4?PN[i]:"Foto adicional "+(i-3)} ${r.tag||n}.${extOf(b)}`);
+const fname=(desc,code,ext)=>{const c=safe(code).replace(/^_+|_+$/g,""),d=safe(desc).replace(/^_+|_+$/g,"");const room=40-(ext.length+1)-c.length-1;
+ const dd=room>=3?d.slice(0,room).replace(/_+$/,""):"";return (dd?dd+"_":"")+c+"."+ext};
+const photoNames=(r,n)=>r.fotos.map((b,i)=>`${n}/${fname(i<4?PN[i]:"Foto adicional "+(i-3),r.tag||n,extOf(b))}`);
 function orderRows(rows){const tags=new Set(rows.map(r=>r.tag).filter(Boolean));const kids={};rows.forEach(r=>{if(r.padre&&tags.has(r.padre))(kids[r.padre]=kids[r.padre]||[]).push(r)});
  const out=[];rows.filter(r=>!r.padre||!tags.has(r.padre)).forEach(r=>{out.push(r);(kids[r.tag]||[]).sort((a,b)=>a.tag.localeCompare(b.tag,undefined,{numeric:true})).forEach(c=>out.push(c))});return out}
 function csvOf(rows){rows=orderRows(rows);const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
