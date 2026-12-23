@@ -36,7 +36,7 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 <noscript><div style="background:#fff3cd;padding:14px">Este visor no ejecuta JavaScript. Abre la aplicación con Chrome o Safari.</div></noscript>
 <div id="boot">⏳ Cargando… Si este mensaje no desaparece, el visor donde abriste el archivo (WhatsApp, correo, Archivos, vista previa) no ejecuta la aplicación. Ábrela desde el enlace HTTPS o con Chrome / Safari.</div>
 <script>window.addEventListener("error",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+(e.message||e)+" — toma captura y envíala para corregirlo."}});window.addEventListener("unhandledrejection",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+((e.reason&&e.reason.message)||e.reason)}});</script>
-<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v18</small></h1>
+<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v19</small></h1>
 <nav><button id="nForm" class="on">Nuevo</button><button id="nList">Registros (<span id="cnt">0</span>)</button><button id="nExp">Exportar</button></nav></header>
 <main>
 <section id="vForm">
@@ -176,7 +176,7 @@ function askExtra(p){const m=$("ocrMsg");m.innerHTML='<div class="msg" style="li
  $("xNone").onclick=()=>{m.innerHTML=""};
  $("xPl").onclick=()=>{m.innerHTML="";openCrop(p.blob)};
  $("xAct").onclick=async()=>{const say=t=>m.innerHTML='<div class="msg">🔎 '+t+'</div>';say("Leyendo el código de activo…");
-  try{const a=await new Promise((ok,no)=>{ocrChain=ocrChain.then(()=>readAsset(p.blob,say).then(ok,no)).catch(()=>{})});
+  try{lastAssetTxt="";const a=await new Promise((ok,no)=>{ocrChain=ocrChain.then(()=>readAsset(p.blob,say).then(ok,no)).catch(()=>{})});if(lastAssetTxt)showRaw(lastAssetTxt,"","activo fijo "+(extras.indexOf(p)+1));
    if(a){const el=$("f_activo");const had=el.value.trim();el.value=a;el.dataset.src="ocr";p.kind="activo";m.innerHTML='<div class="msg ok">✔ Código de activo: <b>'+a+'</b>'+(had&&had!==a?' (reemplazó «'+had+'»)':'')+'. Verifica contra la foto; puedes editarlo.</div>'}
    else m.innerHTML='<div class="msg err">No pude leer un número en esa foto. Escríbelo en «Código de activo» o acerca más la cámara a la etiqueta.</div>'}
   catch(e){m.innerHTML='<div class="msg err">No se pudo leer: '+String(e.message||e).replace(/</g,"&lt;").slice(0,200)+'</div>'}}}
@@ -267,7 +267,10 @@ function extractTec(txt){const out=[];const seen=new Set();
  return out.slice(0,40)}
 let lastIn=null;document.addEventListener("focusin",e=>{if(e.target.matches("#vForm input")&&e.target.id!=="f_eq")lastIn=e.target});
 let rawText="";
-function showRaw(t,full){rawText=t;const box=$("rawBox");if(!t&&!full){box.innerHTML="";return}
+let rawSecs=[],rawFull="";
+function showRaw(t,full,key){if(key===undefined){rawSecs=t?[{k:"placa",t}]:[];rawFull=full||""}
+ else{rawSecs=rawSecs.filter(x=>x.k!==key);if(t)rawSecs.push({k:key,t});if(full)rawFull=full}
+ t=rawSecs.length>1?rawSecs.map(x=>"— "+x.k+" —\n"+x.t).join("\n"):(rawSecs[0]?rawSecs[0].t:"");full=key===undefined?full:(rawSecs.length>1?"":rawFull);rawText=t;const box=$("rawBox");if(!t&&!full){box.innerHTML="";return}
  box.innerHTML='<details open><summary><b>Texto leído de la placa</b> <small>(solo lo legible; toca una palabra para pasarla al último campo en el que escribiste; ➕ agrega la línea como dato)</small></summary><div id="rawLines"></div></details>'+(full&&full!==t?'<details style="margin-top:6px"><summary><small>Ver todo el texto sin filtrar (incluye ruido)</small></summary><pre style="white-space:pre-wrap;font-size:11px;color:#667">'+full.replace(/</g,"&lt;")+'</pre></details>':"");
  const el=$("rawLines");if(!t){el.innerHTML="<small>No se obtuvo texto legible. Prueba con «Recortar y leer la placa» encuadrando solo la placa.</small>";return}
  t.split(/\n/).filter(l=>l.trim()).forEach(l=>{const d=document.createElement("div");d.style.cssText="font-size:13px;padding:3px 0;border-bottom:1px solid #eef0f3";
@@ -562,7 +565,7 @@ const PP_BASE=new URL("ocr/",location.href).href;
 function ppPrefetch(){if(location.protocol==="file:"||!navigator.onLine||!("caches" in window))return;
  ["ort.min.js","pp-worker.js","ort-wasm-simd-threaded.mjs","ort-wasm-simd-threaded.wasm","det.onnx","rec.onnx","keys.txt","pp.js"].reduce((p,f)=>p.then(()=>fetch(PP_BASE+f).then(r=>r.arrayBuffer()).catch(()=>{})),Promise.resolve())}
 setTimeout(ppPrefetch,6000);
-async function runOCR_(blob,idx,region){const m=$("ocrMsg");const plate=idx===3;let stage="iniciando";const t0=Date.now();const emsg=e=>String((e&&(e.message||e.stack))||e).slice(0,300);const say=t=>m.innerHTML='<div class="msg">🔎 '+t+'</div>';
+async function runOCR_(blob,idx,region){const rk=idx===0?"foto 1":(photos[3]&&photos[3].blob===blob?"placa":(photos[3]?"placa adicional":"placa"));const m=$("ocrMsg");const plate=idx===3;let stage="iniciando";const t0=Date.now();const emsg=e=>String((e&&(e.message||e.stack))||e).slice(0,300);const say=t=>m.innerHTML='<div class="msg">🔎 '+t+'</div>';
  say(plate?"Leyendo placa… (la primera vez carga el motor; puedes seguir tomando fotos)":"Leyendo foto 1…");
  try{stage="preparando la imagen";let im=await decodeSmall(blob,plate&&region?4800:4000);
   if(plate&&region){const sx=Math.round(region.x0*im.width),sy=Math.round(region.y0*im.height),sw=Math.max(16,Math.round((region.x1-region.x0)*im.width)),sh=Math.max(16,Math.round((region.y1-region.y0)*im.height));const cc=document.createElement("canvas");cc.width=sw;cc.height=sh;cc.getContext("2d").drawImage(im,sx,sy,sw,sh,0,0,sw,sh);im=cc}
@@ -587,8 +590,8 @@ async function runOCR_(blob,idx,region){const m=$("ocrMsg");const plate=idx===3;
   const all_=mergeLines(passes.map(p=>p.text));
   const found=detectTag(all_);if(found&&!curTag)selectEq(found,true);
   let fin,good,desc;
-  if(pp){const rows=ppClean(pp.rows);fin=tecFromRows(rows);const id=idFromRows(rows);id.activo=assetFromRows(rows);const ib=idFromBoxes(pp.boxes);id.serie=[...new Set([...ib.serie,...id.serie])];id.modelo=[...new Set([...ib.modelo,...id.modelo])];good=rows.map(r=>r.text).join("\n");desc=id.desc;if(desc)fin.unshift(["Descripción",desc]);applyId(id,plateInfo(good).loose);showRaw(good,pp.text)}
-  else{fin=collectTec(passes);good=goodLines(passes);desc=describeFromGood(good)||describeEquip(passes);if(desc)fin.unshift(["Descripción",desc]);parsePlate(good||all_);showRaw(good,all_)}
+  if(pp){const rows=ppClean(pp.rows);fin=tecFromRows(rows);const id=idFromRows(rows);id.activo=assetFromRows(rows);const ib=idFromBoxes(pp.boxes);id.serie=[...new Set([...ib.serie,...id.serie])];id.modelo=[...new Set([...ib.modelo,...id.modelo])];good=rows.map(r=>r.text).join("\n");desc=id.desc;if(desc)fin.unshift(["Descripción",desc]);applyId(id,plateInfo(good).loose);showRaw(good,pp.text,rk)}
+  else{fin=collectTec(passes);good=goodLines(passes);desc=describeFromGood(good)||describeEquip(passes);if(desc)fin.unshift(["Descripción",desc]);parsePlate(good||all_);showRaw(good,all_,rk)}
   const n=mergeTec(fin);if(desc){const f0=$("f_tipo");if(!f0.value||f0.dataset.src==="list"){f0.value=desc;f0.dataset.src="ocr"}}const secs=Math.round((Date.now()-t0)/1000);
   window.__ocrDbg={fin,good,all_,desc,pp:!!pp};
   $("ocrMsg").insertAdjacentHTML("afterbegin",n?`<div class="msg ok">⚙ ${n} datos técnicos relevantes agregados (${secs} s). Lo demás quedó solo en el texto leído, abajo.</div>`:`<div class="msg">No se detectaron datos técnicos fiables (${secs} s). Revisa el texto leído abajo y toca lo que quieras agregar.</div>`)}
@@ -715,7 +718,8 @@ function assetFromRows(rows,loose){const T=rows.map(r=>r.text);const ctx=/ACTIVO
  for(let i=0;i<T.length;i++){if(!ctx.test(T[i]))continue;
   for(let j=i;j<Math.min(T.length,i+4);j++){if(j>i&&/(MODEL|SERIAL|SERIE|FASES|VOLT|AMP|HZ|MARCA)/i.test(T[j]))break;const c=tok(T[j]).filter(x=>!/^\d{4}-?\d/.test(x)||x.length<=8);if(c.length)return c[0]}}
  return ""}
-async function readAsset(blob,say){const im=await decodeSmall(blob,2400);const pp=await ppPass(im,say||(()=>{}),2000);const rows=ppClean(pp.rows.map(r=>({...r,conf:Math.max(r.conf,.8)})));
+let lastAssetTxt="";
+async function readAsset(blob,say){const im=await decodeSmall(blob,2400);const pp=await ppPass(im,say||(()=>{}),2000);const rows=ppClean(pp.rows.map(r=>({...r,conf:Math.max(r.conf,.8)})));lastAssetTxt=rows.map(r=>r.text).join("\n");
  let a=assetFromRows(rows);if(a)return a;
  // la foto es solo la etiqueta: tomar el número suelto más grande/confiable
  const nums=[];pp.boxes.forEach(b=>{const m=b.text.replace(/\s/g,"").match(/^(\d{4,8})$/);if(m&&b.conf>=0.7)nums.push([Math.min(b.l,b.w)*b.conf,m[1]])});
@@ -861,7 +865,7 @@ renderPhotos();
 try{setEquipos(JSON.parse(localStorage.getItem("lev_equipos")||"[]"),false)}catch(e){setEquipos([],false)}
 $("boot").style.display="none";
 try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register("sw.js").then(function(reg){reg.update&&reg.update();reg.addEventListener("updatefound",function(){var w=reg.installing;if(w)w.addEventListener("statechange",function(){if(w.state==="installed"&&navigator.serviceWorker.controller)newVer()})})}).catch(function(){});var had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener("controllerchange",function(){if(had)newVer();had=true})}}catch(e){}
-const APP_V="lev-v18";$("appV").textContent=APP_V.replace("lev-","");
+const APP_V="lev-v19";$("appV").textContent=APP_V.replace("lev-","");
 $("updApp").onclick=async()=>{const m=$("updMsg");m.innerHTML='<div class="msg">Buscando…</div>';
  try{const r=await fetch("sw.js?_="+Date.now(),{cache:"no-store"});const v=((await r.text()).match(/const V="([^"]+)"/)||[])[1];
   if(v===APP_V){m.innerHTML='<div class="msg ok">Ya tienes la última versión ('+v.replace("lev-","")+').</div>';return}
