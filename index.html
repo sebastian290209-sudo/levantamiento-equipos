@@ -36,7 +36,7 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 <noscript><div style="background:#fff3cd;padding:14px">Este visor no ejecuta JavaScript. Abre la aplicación con Chrome o Safari.</div></noscript>
 <div id="boot">⏳ Cargando… Si este mensaje no desaparece, el visor donde abriste el archivo (WhatsApp, correo, Archivos, vista previa) no ejecuta la aplicación. Ábrela desde el enlace HTTPS o con Chrome / Safari.</div>
 <script>window.addEventListener("error",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+(e.message||e)+" — toma captura y envíala para corregirlo."}});window.addEventListener("unhandledrejection",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+((e.reason&&e.reason.message)||e.reason)}});</script>
-<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v25</small></h1>
+<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v26</small></h1>
 <nav><button id="nForm" class="on">Nuevo</button><button id="nList">Registros (<span id="cnt">0</span>)</button><button id="nExp">Exportar</button></nav></header>
 <main>
 <section id="vForm">
@@ -324,28 +324,34 @@ const catToks=t=>{const m=abmap();const out=toks(t);nrm(t).split(/[^a-z0-9]+/).f
 function catScore(e,ev,boostObj){const tk=[...new Set(catToks(e.t).concat(...(e.kw||[]).map(toks)))];if(!tk.length)return 0;let md=0,mr=0;tk.forEach(w=>{if(tokHit(ev.d,w))md++;else if(tokHit(ev.r,w))mr++});
  let sc=(2*md+mr)/Math.sqrt(tk.length);const ph=nrm(e.t).replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();if(ph.length>=5&&ev.dn.includes(ph))sc+=3;if(boostObj&&(e.to||[]).includes(boostObj))sc+=3;return sc}
 function catRank(kind,boostObj){const ev=catEvidence();return CAT[kind].map(e=>({e,s:catScore(e,ev,boostObj)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s)}
-function catChips(id,fid,list){const c=$(id);c.innerHTML="";list.slice(0,4).forEach(x=>{const sp=document.createElement("span");sp.className="chip";sp.textContent="💡 "+catVal(x.e);sp.onclick=()=>{$(fid).value=catVal(x.e);$(fid).dataset.src="user";if(fid==="f_tobjeto")catCascade();suggestCat(true)};c.appendChild(sp)})}
+function catChips(id,fid,list,lim){const c=$(id);c.innerHTML="";list.slice(0,lim||4).forEach(x=>{const sp=document.createElement("span");sp.className="chip";sp.textContent="💡 "+catVal(x.e);sp.onclick=()=>{$(fid).value=catVal(x.e);$(fid).dataset.src="user";if(fid==="f_tobjeto")catCascade();suggestCat(true)};c.appendChild(sp)})}
 function catCascade(){const code=splitCT($("f_tobjeto").value)[0];if(!code||$("f_tequipo").value.trim()&&$("f_tequipo").dataset.src==="user")return;const e=CAT.te.find(x=>x.c.toUpperCase()===code[0].toUpperCase());if(e){$("f_tequipo").value=catVal(e);$("f_tequipo").dataset.src="auto"}}
+function famOf(){const c=(splitCT($("f_tequipo").value)[0]||"").toUpperCase().slice(0,1);return c&&CAT.te.some(e=>e.c.toUpperCase()===c)?c:""}
+const pfFam=(p,f)=>(p.to&&p.to.length)?p.to.some(t=>t.toUpperCase().startsWith(f+"_")):String(p.c).toUpperCase().charAt(3)===f;
+function famDl(f){const o=(arr)=>arr.map(e=>`<option value="${catVal(e).replace(/"/g,"&quot;")}">`).join("");$("dl_to").innerHTML=o(f?CAT.to.filter(e=>e.c[0].toUpperCase()===f):CAT.to);$("dl_pf").innerHTML=o(f?CAT.pf.filter(p=>pfFam(p,f)):CAT.pf)}
 function suggestCat(keep,verbose){const info=$("catInfo");if(!CAT.to.length&&!CAT.te.length&&!CAT.pf.length){info.textContent="Carga los catálogos en «📚 Catálogos corporativos» (pestaña Nuevo, arriba).";return}
  info.textContent="";const got=[],why=[];
  const fill=(fid,list,strong,nm)=>{const el=$(fid);if(!list.length)return false;if(el.value.trim()&&el.dataset.src==="user")return false;const a=list[0],b=list[1];if(strong||(a.s>=2.5&&(!b||a.s>=b.s*1.25))){el.value=catVal(a.e);el.dataset.src="auto";got.push(nm+": "+catVal(a.e));return true}return false};
- const E=EQMAP[curTag];let to=catRank("to");let okTo=false;
+ const FAM=famOf();famDl(FAM);let famFb=false;
+ const E=EQMAP[curTag];let to=catRank("to");if(FAM){to=to.filter(x=>x.e.c[0].toUpperCase()===FAM);if(!to.length){to=CAT.to.filter(e=>e.c[0].toUpperCase()===FAM).map(e=>({e,s:0}));famFb=true}}let okTo=false;
  if(E&&E.tipo){const ex=CAT.to.find(x=>x.c.toUpperCase()===String(E.tipo).toUpperCase());if(ex){const el=$("f_tobjeto");if(!el.value.trim()||el.dataset.src!=="user"){el.value=catVal(ex);el.dataset.src="auto";got.push("tipo de objeto: "+catVal(ex)+" (del listado)")}to=[{e:ex,s:99}];okTo=true}}
  if(!okTo)okTo=fill("f_tobjeto",to,false,"tipo de objeto");
- catChips("sg_to","f_tobjeto",to);catCascade();
+ catChips("sg_to","f_tobjeto",to,famFb?12:4);catCascade();
  const code=splitCT($("f_tobjeto").value)[0];
  const te=catRank("te");if(code){const e0=CAT.te.find(x=>x.c.toUpperCase()===code[0].toUpperCase());if(e0){te.unshift({e:e0,s:99});if($("f_tequipo").dataset.src==="auto")got.push("tipo de equipo: "+catVal(e0))}}catChips("sg_te","f_tequipo",te);
  // perfil: si el tipo de objeto ya está elegido, solo perfiles enlazados a él (coherencia)
- let pf=catRank("pf",code);
+ let pf=catRank("pf",code);let pfFb=false;if(FAM){pf=pf.filter(x=>pfFam(x.e,FAM));if(!pf.length&&!code){pf=CAT.pf.filter(p=>pfFam(p,FAM)).map(e=>({e,s:0}));pfFb=true}}
  if(code){const linked=CAT.pf.filter(p=>(p.to||[]).some(t=>t.toUpperCase()===code.toUpperCase()));if(linked.length){const ev=catEvidence();pf=linked.map(e=>({e,s:Math.max(catScore(e,ev,code),3)})).sort((a,b)=>b.s-a.s);fill("f_perfil",pf,linked.length===1||pf[0].s>pf[1].s*1.2,"perfil")||(linked.length>1&&fill("f_perfil",pf,true,"perfil"))}else fill("f_perfil",pf,false,"perfil")}
  
- catChips("sg_pf","f_perfil",pf);
+ catChips("sg_pf","f_perfil",pf,pfFb?12:4);
  if(verbose){const d=($("f_tipo").value||(E&&E.n)||"").trim();
   if(got.length)info.innerHTML='<b style="color:#0a7a3d">Sugerí</b> — '+got.map(x=>x.replace(/</g,"&lt;")).join(" · ")+". Revisa y corrige si no es.";
   else if(!d&&!rawText)info.textContent="No tengo con qué comparar: escribe el tipo de equipo (descripción), elige el equipo del listado o lee la placa, y vuelve a tocar.";
+  else if(FAM&&famFb)info.textContent="Ninguna palabra coincide dentro de la familia "+FAM+": te muestro todas sus opciones; elige la que corresponda.";
   else if(!to.length)info.textContent="Sin coincidencia con tus catálogos para «"+d+"». Escríbelo con palabras del catálogo (ej. «transformador seco») o usa «🤖 Organizar con Copilot», que ahora también elige los 3 códigos.";
   else info.textContent="Hay candidatos pero ninguno es claro: elige uno de los chips 💡 de abajo o usa «🤖 Organizar con Copilot».";}}
 $("catSug").onclick=()=>suggestCat(false,true);
+$("f_tequipo").addEventListener("change",()=>{$("f_tequipo").dataset.src=$("f_tequipo").value.trim()?"user":"";suggestCat(true)});
 $("f_tobjeto").addEventListener("change",()=>{$("f_tobjeto").dataset.src="user";catCascade();suggestCat(true)});
 
 /* ---------- acción SAP (creación / modificación / eliminación), nombre y TAG sugeridos ---------- */
@@ -366,14 +372,14 @@ rulInfo();setTimeout(renderLearn,0);
 $("rulImp").onclick=()=>$("rulFile").click();
 $("rulFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{const o=JSON.parse((await f.text()).replace(/^\ufeff/,""));if(!o.abreviaturas&&!o.descripcion_corta)throw new Error("no parece un archivo de reglas (faltan abreviaturas)");RUL=o;RULIDX=null;ABM=null;try{localStorage.setItem("lev_reglas",JSON.stringify(o))}catch(_){}rulInfo();$("catMsg").innerHTML='<div class="msg ok">✔ Reglas cargadas.</div>';updateCreation()}catch(er){$("catMsg").innerHTML='<div class="msg err">No se pudo leer: '+String(er.message).replace(/</g,"&lt;")+'</div>'}};
 // compactar el texto con el diccionario hasta que quepa en el presupuesto
-function abbrevFit(text,budget){LEARN=LEARN.filter(x=>!x.tmp);RULIDX=null;rulBuild();let toks_=text.split(/\s+/).filter(Boolean);const len=a=>a.join(" ").length;
+function abbrevFit(text,budget,learn){if(learn===undefined)learn=true;LEARN=LEARN.filter(x=>!x.tmp);RULIDX=null;rulBuild();let toks_=text.split(/\s+/).filter(Boolean);const len=a=>a.join(" ").length;
  while(len(toks_)>budget){let best=null;const nt=toks_.map(w=>nrm(w));
   for(const r of RULIDX){for(let i=0;i+r.w.length<=nt.length;i++){let ok=true;for(let j=0;j<r.w.length;j++)if(nt[i+j]!==r.w[j]){ok=false;break}if(!ok)continue;
    const saved=toks_.slice(i,i+r.w.length).join(" ").length-r.ab.length;if(saved>0&&(!best||saved>best.saved))best={i,n:r.w.length,ab:r.ab,saved}}}
   if(!best){// sin abreviatura en el diccionario: sugerir una para la palabra más larga
    const pend=new Set((RUL&&RUL.siglas_pendientes||[]).map(x=>x.toUpperCase()));let k=-1,L=0;
    toks_.forEach((w,i)=>{if(w.length>L&&w.length>=5&&!/[#\d]/.test(w)&&!pend.has(w.toUpperCase())&&!/^[A-Z]{2,6}-\d+$/.test(w)&&!usedAbs().has(w.toUpperCase())){k=i;L=w.length}});
-   if(k<0)break;const ab=sugAb(toks_[k]);if(!ab)break;const sig=toks_[k].toLowerCase();LEARN.push({abrev:ab,significado:sig,sugerida:true,tmp:true});RULIDX.push({ab,w:[nrm(sig)]});continue}
+   if(!learn)break;if(k<0)break;const ab=sugAb(toks_[k]);if(!ab)break;const sig=toks_[k].toLowerCase();LEARN.push({abrev:ab,significado:sig,sugerida:true,tmp:true});RULIDX.push({ab,w:[nrm(sig)]});continue}
   toks_.splice(best.i,best.n,best.ab)}
  return toks_.join(" ")}
 function datoTec(){const rows=getTec();const g=re=>rows.find(r=>re.test(r.k)&&/\d/.test(r.v)&&/(kva|kw|hp|tr|kv|v)\b/i.test(r.v.replace(/\s/g,"")+" "));
@@ -383,8 +389,15 @@ function composeName(){const tag=curTag||"XXXX",up=v=>String(v||"").toUpperCase(
  const tipo=up($("f_tipo").value),loc=up($("f_nomloc").value),id=up($("f_nomid").value).replace(/^#\s*$/,""),dato=datoTec(),max=MAXN();let note="";
  const build=(t,l,i,d)=>[t,l,i,d,tag].filter(Boolean).join(" ");
  let t=tipo,l=loc,d=dato,txt=build(t,l,id,d);
- if(txt.length>max){const body=abbrevFit([t,l,id].filter(Boolean).join(" "),max-tag.length-1-(d?d.length+1:0));txt=[body,d,tag].filter(Boolean).join(" ");
-  if(txt.length>max&&d){const b2=abbrevFit([t,l,id].filter(Boolean).join(" "),max-tag.length-1);txt=[b2,tag].filter(Boolean).join(" ");note="se quitó el dato técnico"}}
+ if(txt.length>max){
+  const FILL=/^(DE|DEL|LA|EL|LOS|LAS|PARA|CON|Y|EN|POR|AL)$/,nofill=a=>a.split(" ").filter(w=>!FILL.test(w)).join(" ");
+  const attempt=(t2,l2,i2,d2)=>{const b=max-tag.length-1-(d2?d2.length+1:0);if(b<=0)return null;const body=[t2,l2,i2].filter(Boolean).join(" ");
+   for(const [x0,lr] of [[body,false],[nofill(body),false],[nofill(body),true]]){const x=abbrevFit(x0,b,lr);if(x.length<=b)return [x,d2,tag].filter(Boolean).join(" ")}return null};
+  let r=attempt(t,l,id,d);
+  if(!r&&d){r=attempt(t,l,id,"");if(r)note="se quitó el dato técnico"}
+  if(!r&&l){const lw=l.split(" ");for(let k=lw.length-1;k>=0&&!r;k--)r=attempt(t,lw.slice(0,k).join(" "),id,"");if(r)note=(note?note+"; ":"")+"se recortó la ubicación"}
+  if(!r){const bb=max-tag.length-1-(id?id.length+1:0),tw=t.split(" ");while(tw.length>1&&tw.join(" ").length>bb)tw.pop();const tt=tw.join(" ").slice(0,Math.max(1,bb));r=[tt,id,tag].filter(Boolean).join(" ");note=(note?note+"; ":"")+"se recortó el tipo"}
+  txt=r}
  return {txt,len:txt.length,max,note}}
 async function usedTags(){const s=new Set(EQUIPOS.map(e=>e.t));(await all()).forEach(r=>{if(r.tag)s.add(r.tag)});return s}
 const stripTag=n=>String(n||"").replace(/\s*\b[A-Z]{2,6}-\d{3,5}\s*$/,"").trim();
@@ -444,7 +457,7 @@ async function updateCreation(){const acc=$("f_accion").value,box=$("crBox");box
 $("f_nomprop").addEventListener("input",()=>{$("f_nomprop").dataset.src="user";updateCreation()});
 $("f_accion").addEventListener("change",()=>{$("f_accion").dataset.src="user";updateCreation()});
 /* ---------- Organizar con Copilot (copiar / pegar, sin claves ni APIs) ---------- */
-const AI_PROMPT="Organiza el texto leído (OCR) de una placa de equipo industrial. No inventes datos: usa solo lo que aparece en el texto; si algo no está, déjalo vacío. Corrige solo errores evidentes de OCR (p. ej. O/0). Responde SOLO con un JSON (sin explicación) con esta forma:\n{\"marca\":\"\",\"modelo\":\"\",\"serie\":\"\",\"descripcion\":\"\",\"codigo_activo\":\"\",\"tag_sugerido\":\"\",\"codigo_tipo_equipo\":\"\",\"codigo_tipo_objeto\":\"\",\"motivo_catalogo\":\"\",\"datos_tecnicos\":[{\"etiqueta\":\"\",\"valor\":\"\",\"unidad\":\"\"}]}\nEn datos_tecnicos incluye solo magnitudes técnicas de la placa (voltaje, corriente, frecuencia, potencia, presión, peso, fases, IP, refrigerante, fecha de fabricación, norma, etc.).\ncodigo_activo es el número de la etiqueta de ACTIVOS FIJOS / PROMIGAS (código de barras con un número, p. ej. 10977); no lo confundas con la serie, el modelo ni otros números. Si no hay etiqueta de activo fijo, déjalo vacío.\n@@TAGS@@\n\nTexto leído:\n";
+const AI_PROMPT="Organiza el texto leído (OCR) de una placa de equipo industrial. No inventes datos: usa solo lo que aparece en el texto; si algo no está, déjalo vacío. Corrige solo errores evidentes de OCR (p. ej. O/0). Responde SOLO con un JSON (sin explicación) con esta forma:\n{\"marca\":\"\",\"modelo\":\"\",\"serie\":\"\",\"descripcion\":\"\",\"codigo_activo\":\"\",\"tag_sugerido\":\"\",\"codigo_tipo_equipo\":\"\",\"codigo_tipo_objeto\":\"\",\"motivo_catalogo\":\"\",\"datos_tecnicos\":[{\"etiqueta\":\"\",\"valor\":\"\",\"unidad\":\"\"}]}\ndescripcion: SOLO el tipo de equipo en 2 a 4 palabras (ej. «Transformador seco», «Bomba centrífuga»), sin marca, modelo, ubicación ni datos técnicos.\nEn datos_tecnicos incluye solo magnitudes técnicas de la placa (voltaje, corriente, frecuencia, potencia, presión, peso, fases, IP, refrigerante, fecha de fabricación, norma, etc.).\ncodigo_activo es el número de la etiqueta de ACTIVOS FIJOS / PROMIGAS (código de barras con un número, p. ej. 10977); no lo confundas con la serie, el modelo ni otros números. Si no hay etiqueta de activo fijo, déjalo vacío.\n@@TAGS@@\n\nTexto leído:\n";
 function prefMax(){const P={};EQUIPOS.forEach(e=>{const m=String(e.t).match(/^([A-Z]+)-(\d+)$/);if(m)P[m[1]]=Math.max(P[m[1]]||0,+m[2])});return P}
 function catPrompt(){if(!CAT.to.length)return"";
  const fam=(splitCT($("f_tequipo").value)[0]||"").toUpperCase().slice(0,1);const fixed=$("f_tequipo").dataset.src==="user"&&fam&&CAT.to.some(e=>e.c[0].toUpperCase()===fam);
@@ -508,7 +521,7 @@ function aiBar(){const d=document.createElement("div");d.style.cssText="margin-t
  const run=txt=>{try{const r=applyAI(parseAI(txt));{const f=r.found,kept=[["marca",f.marca,"f_marca"],["modelo",f.modelo,"f_modelo"],["serie",f.serie,"f_serie"],["código de activo",f.activo,"f_activo"]].filter(x=>x[1]&&!r.filled.includes(x[0])).map(x=>x[0]+" (ya tenías «"+$(x[2]).value+"»)");
  say((r.n||r.nt?"Listo: ":"No se llenó nada. ")+(r.filled.length?"llené "+r.filled.join(", ")+"; ":"")+r.nt+" dato(s) técnico(s) agregado(s)."+(r.notes&&r.notes.length?" Avisos: "+r.notes.join(" "):"")+(kept.length?" Respeté lo que ya escribiste: "+kept.join(", ")+".":"")+(r.n||r.nt?" Verifica contra la foto.":" Claves que vi en la respuesta: "+r.keys.join(", ")+"."),!!(r.n||r.nt))};d.querySelector("#aiTxt").classList.add("hide");d.querySelector("#aiApply").classList.add("hide")}catch(e){say("No pude leer la respuesta: "+String(e.message).replace(/</g,"&lt;")+". Pégala en el cuadro y toca «Aplicar respuesta».");d.querySelector("#aiTxt").classList.remove("hide");d.querySelector("#aiApply").classList.remove("hide")}};
  d.querySelector("#aiCopy").onclick=async()=>{const nop=!(rawText||"").replace(/[\s—\-]|(placa|activo fijo|foto 1|adicional)\s*\d*/gi,"").trim();let text;
-  if(nop){const intro="Identifica un equipo industrial a partir de las FOTOS que adjunto en este mismo chat (el OCR no pudo leer texto de la placa). Usa solo lo que se ve en las fotos y no inventes datos: deja vacíos marca, modelo, serie y datos_tecnicos si no se leen con claridad en la imagen. En descripcion pon qué equipo es según lo que se ve. En motivo_catalogo di qué viste (forma, partes, texto visible) que justifica el tipo de objeto elegido.";
+  if(nop){const intro="Identifica un equipo industrial a partir de las FOTOS que adjunto en este mismo chat (el OCR no pudo leer texto de la placa). Usa solo lo que se ve en las fotos y no inventes datos: deja vacíos marca, modelo, serie y datos_tecnicos si no se leen con claridad en la imagen. En descripcion pon solo el tipo de equipo en 2 a 4 palabras, según lo que se ve. En motivo_catalogo di qué viste (forma, partes, texto visible) que justifica el tipo de objeto elegido.";
    text=AI_PROMPT.replace(/^Organiza el texto leído[^\n]*?\(p\. ej\. O\/0\)\./,()=>intro).replace("@@TAGS@@",()=>tagPrompt()+catPrompt()).replace(/Texto leído:\n$/,()=>"Texto leído por OCR: (ninguno; usa las fotos adjuntas)\n")}
   else text=AI_PROMPT.replace("@@TAGS@@",()=>tagPrompt()+catPrompt())+rawText;let ok=false;try{await navigator.clipboard.writeText(text);ok=true}catch(e){}
   if(!ok){const ta=d.querySelector("#aiTxt");ta.value=text;ta.classList.remove("hide");ta.select();try{ok=document.execCommand("copy")}catch(e){}ta.value="";ta.classList.add("hide")}
@@ -929,7 +942,7 @@ renderPhotos();
 try{setEquipos(JSON.parse(localStorage.getItem("lev_equipos")||"[]"),false)}catch(e){setEquipos([],false)}
 $("boot").style.display="none";
 try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register("sw.js").then(function(reg){reg.update&&reg.update();reg.addEventListener("updatefound",function(){var w=reg.installing;if(w)w.addEventListener("statechange",function(){if(w.state==="installed"&&navigator.serviceWorker.controller)newVer()})})}).catch(function(){});var had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener("controllerchange",function(){if(had)newVer();had=true})}}catch(e){}
-const APP_V="lev-v25";$("appV").textContent=APP_V.replace("lev-","");
+const APP_V="lev-v26";$("appV").textContent=APP_V.replace("lev-","");
 $("updApp").onclick=async()=>{const m=$("updMsg");m.innerHTML='<div class="msg">Buscando…</div>';
  try{const r=await fetch("sw.js?_="+Date.now(),{cache:"no-store"});const v=((await r.text()).match(/const V="([^"]+)"/)||[])[1];
   if(v===APP_V){m.innerHTML='<div class="msg ok">Ya tienes la última versión ('+v.replace("lev-","")+').</div>';return}
