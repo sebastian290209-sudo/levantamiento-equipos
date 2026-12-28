@@ -36,7 +36,7 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 <noscript><div style="background:#fff3cd;padding:14px">Este visor no ejecuta JavaScript. Abre la aplicación con Chrome o Safari.</div></noscript>
 <div id="boot">⏳ Cargando… Si este mensaje no desaparece, el visor donde abriste el archivo (WhatsApp, correo, Archivos, vista previa) no ejecuta la aplicación. Ábrela desde el enlace HTTPS o con Chrome / Safari.</div>
 <script>window.addEventListener("error",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+(e.message||e)+" — toma captura y envíala para corregirlo."}});window.addEventListener("unhandledrejection",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+((e.reason&&e.reason.message)||e.reason)}});</script>
-<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v23</small></h1>
+<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v24</small></h1>
 <nav><button id="nForm" class="on">Nuevo</button><button id="nList">Registros (<span id="cnt">0</span>)</button><button id="nExp">Exportar</button></nav></header>
 <main>
 <section id="vForm">
@@ -505,9 +505,12 @@ function aiBar(){const d=document.createElement("div");d.style.cssText="margin-t
  const say=(t,ok)=>d.querySelector("#aiMsg").innerHTML='<div class="msg '+(ok?"ok":"err")+'">'+t+'</div>';
  const run=txt=>{try{const r=applyAI(parseAI(txt));{const f=r.found,kept=[["marca",f.marca,"f_marca"],["modelo",f.modelo,"f_modelo"],["serie",f.serie,"f_serie"],["código de activo",f.activo,"f_activo"]].filter(x=>x[1]&&!r.filled.includes(x[0])).map(x=>x[0]+" (ya tenías «"+$(x[2]).value+"»)");
  say((r.n||r.nt?"Listo: ":"No se llenó nada. ")+(r.filled.length?"llené "+r.filled.join(", ")+"; ":"")+r.nt+" dato(s) técnico(s) agregado(s)."+(r.notes&&r.notes.length?" Avisos: "+r.notes.join(" "):"")+(kept.length?" Respeté lo que ya escribiste: "+kept.join(", ")+".":"")+(r.n||r.nt?" Verifica contra la foto.":" Claves que vi en la respuesta: "+r.keys.join(", ")+"."),!!(r.n||r.nt))};d.querySelector("#aiTxt").classList.add("hide");d.querySelector("#aiApply").classList.add("hide")}catch(e){say("No pude leer la respuesta: "+String(e.message).replace(/</g,"&lt;")+". Pégala en el cuadro y toca «Aplicar respuesta».");d.querySelector("#aiTxt").classList.remove("hide");d.querySelector("#aiApply").classList.remove("hide")}};
- d.querySelector("#aiCopy").onclick=async()=>{const text=AI_PROMPT.replace("@@TAGS@@",()=>tagPrompt()+catPrompt())+rawText;let ok=false;try{await navigator.clipboard.writeText(text);ok=true}catch(e){}
+ d.querySelector("#aiCopy").onclick=async()=>{const nop=!(rawText||"").replace(/[\s—\-]|(placa|activo fijo|foto 1|adicional)\s*\d*/gi,"").trim();let text;
+  if(nop){const intro="Identifica un equipo industrial a partir de las FOTOS que adjunto en este mismo chat (el OCR no pudo leer texto de la placa). Usa solo lo que se ve en las fotos y no inventes datos: deja vacíos marca, modelo, serie y datos_tecnicos si no se leen con claridad en la imagen. En descripcion pon qué equipo es según lo que se ve. En motivo_catalogo di qué viste (forma, partes, texto visible) que justifica el tipo de objeto elegido.";
+   text=AI_PROMPT.replace(/^Organiza el texto leído[^\n]*?\(p\. ej\. O\/0\)\./,()=>intro).replace("@@TAGS@@",()=>tagPrompt()+catPrompt()).replace(/Texto leído:\n$/,()=>"Texto leído por OCR: (ninguno; usa las fotos adjuntas)\n")}
+  else text=AI_PROMPT.replace("@@TAGS@@",()=>tagPrompt()+catPrompt())+rawText;let ok=false;try{await navigator.clipboard.writeText(text);ok=true}catch(e){}
   if(!ok){const ta=d.querySelector("#aiTxt");ta.value=text;ta.classList.remove("hide");ta.select();try{ok=document.execCommand("copy")}catch(e){}ta.value="";ta.classList.add("hide")}
-  say(ok?"Copiado. En Copilot pega (mantén pulsado → Pegar), envía y copia su respuesta; vuelve aquí y toca «2) Pegar respuesta».":"No pude copiar automáticamente.",ok);window.open("https://copilot.microsoft.com","_blank")};
+  say(ok?(nop?"Copiado (versión SIN texto de placa). En Copilot ADJUNTA las fotos del equipo, pega (mantén pulsado → Pegar), envía y copia su respuesta;":"Copiado. En Copilot pega (mantén pulsado → Pegar), envía y copia su respuesta;")+" vuelve aquí y toca «2) Pegar respuesta».":"No pude copiar automáticamente.",ok);window.open("https://copilot.microsoft.com","_blank")};
  d.querySelector("#aiPaste").onclick=async()=>{let t="";try{t=await navigator.clipboard.readText()}catch(e){}
   if(t&&/[{:]/.test(t))run(t);else{const ta=d.querySelector("#aiTxt");ta.classList.remove("hide");d.querySelector("#aiApply").classList.remove("hide");say("No pude leer el portapapeles (o no hay JSON). Pega la respuesta en el cuadro y toca «Aplicar respuesta».")}};
  d.querySelector("#aiApply").onclick=()=>run(d.querySelector("#aiTxt").value);return d}
@@ -924,7 +927,7 @@ renderPhotos();
 try{setEquipos(JSON.parse(localStorage.getItem("lev_equipos")||"[]"),false)}catch(e){setEquipos([],false)}
 $("boot").style.display="none";
 try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register("sw.js").then(function(reg){reg.update&&reg.update();reg.addEventListener("updatefound",function(){var w=reg.installing;if(w)w.addEventListener("statechange",function(){if(w.state==="installed"&&navigator.serviceWorker.controller)newVer()})})}).catch(function(){});var had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener("controllerchange",function(){if(had)newVer();had=true})}}catch(e){}
-const APP_V="lev-v23";$("appV").textContent=APP_V.replace("lev-","");
+const APP_V="lev-v24";$("appV").textContent=APP_V.replace("lev-","");
 $("updApp").onclick=async()=>{const m=$("updMsg");m.innerHTML='<div class="msg">Buscando…</div>';
  try{const r=await fetch("sw.js?_="+Date.now(),{cache:"no-store"});const v=((await r.text()).match(/const V="([^"]+)"/)||[])[1];
   if(v===APP_V){m.innerHTML='<div class="msg ok">Ya tienes la última versión ('+v.replace("lev-","")+').</div>';return}
