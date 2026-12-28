@@ -36,7 +36,7 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 <noscript><div style="background:#fff3cd;padding:14px">Este visor no ejecuta JavaScript. Abre la aplicación con Chrome o Safari.</div></noscript>
 <div id="boot">⏳ Cargando… Si este mensaje no desaparece, el visor donde abriste el archivo (WhatsApp, correo, Archivos, vista previa) no ejecuta la aplicación. Ábrela desde el enlace HTTPS o con Chrome / Safari.</div>
 <script>window.addEventListener("error",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+(e.message||e)+" — toma captura y envíala para corregirlo."}});window.addEventListener("unhandledrejection",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+((e.reason&&e.reason.message)||e.reason)}});</script>
-<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v28</small></h1>
+<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v29</small></h1>
 <nav><button id="nForm" class="on">Nuevo</button><button id="nList">Registros (<span id="cnt">0</span>)</button><button id="nExp">Exportar</button></nav></header>
 <main>
 <section id="vForm">
@@ -85,6 +85,7 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 <div class="row"><div><label>Ubicación / servicio (para el nombre)</label><input id="f_nomloc" placeholder="Ej. CENT FRIO, SUB4"></div><div><label>Identificador <small>(sugerido)</small></label><input id="f_nomid" placeholder="Ej. #1, 01"></div></div>
 <div class="chips" id="sg_loc"></div>
 <label>TAG sugerido <small>(se llena solo; toca otro o escríbelo arriba)</small></label><div class="chips" id="sg_tag"></div>
+<label>UT (unidad técnica) <small>(toca para ver la lista o escribe una parte para filtrar)</small></label><input id="f_ut" list="dl_ut" autocomplete="off" autocapitalize="characters" placeholder="Ej. PROM-SERV-SED1-ELEC-TCPD"><datalist id="dl_ut"></datalist><div class="chips" id="sg_ut"></div>
 <label>Nombre propuesto <small id="nameCnt"></small></label><input id="f_nomprop" autocapitalize="characters" placeholder="TIPO UBICACIÓN ID DATO TAG (máx. 40)">
 <label>Así se llaman equipos parecidos del listado <small>(toca uno para copiar su estilo)</small></label><div class="chips" id="sg_ref"></div>
 <div id="crMsg"></div></div></div>
@@ -467,7 +468,14 @@ async function updateCreation(){const acc=$("f_accion").value,box=$("crBox");box
  const ref=EQUIPOS.map(e=>{const tk=new Set(toks(stripTag(e.n)));let m=0;ev.forEach(w=>{if(tk.has(w))m++});return {e,m,sc:m/Math.sqrt(tk.size||1)}}).filter(x=>x.m>0).sort((a,b)=>b.sc-a.sc).slice(0,3);
  const r=$("sg_ref");r.innerHTML="";ref.forEach(x=>{const sp=document.createElement("span");sp.className="chip";sp.textContent=x.e.n;sp.title="Copiar este estilo";
   sp.onclick=()=>{const t=curTag||"XXXX";$("f_nomprop").value=(stripTag(x.e.n)+" "+t).trim();$("f_nomprop").dataset.src="user";updateCreation()};r.appendChild(sp)});
- if(!ref.length)r.innerHTML="<small>Sin equipos parecidos en el listado cargado.</small>"}
+ if(!ref.length)r.innerHTML="<small>Sin equipos parecidos en el listado cargado.</small>";
+ // UT: lista del listado cargado; primero las de equipos parecidos
+ {const info={};EQUIPOS.forEach(e=>{if(!e.ut)return;const u=info[e.ut]=info[e.ut]||{n:0,ej:e.n,sede:{}};u.n++;if(e.sede)u.sede[e.sede]=(u.sede[e.sede]||0)+1});
+  const sim=[];ref.forEach(x=>{if(x.e.ut&&!sim.includes(x.e.ut))sim.push(x.e.ut)});
+  const order=[...sim,...Object.keys(info).filter(u=>!sim.includes(u)).sort((a,b)=>info[b].n-info[a].n)];
+  $("dl_ut").innerHTML=order.map(u=>`<option value="${u}" label="${(info[u].ej+" ("+info[u].n+" equipos)").replace(/"/g,"&quot;")}">`).join("");
+  const cu=$("sg_ut");cu.innerHTML="";sim.slice(0,3).forEach(u=>{const sp=document.createElement("span");sp.className="chip"+($("f_ut").value===u?" on":"");sp.textContent="💡 "+u;sp.title=info[u].ej;sp.onclick=()=>{$("f_ut").value=u;$("f_ut").dataset.src="user";updateCreation()};cu.appendChild(sp)});
+  if(!sim.length)cu.innerHTML="<small>"+(order.length?"Sin UT sugerida: elige de la lista o escribe una nueva.":"Carga el listado de equipos para ver sus UT, o escribe la UT.")+"</small>"}}
 ["f_tipo","f_nomloc","f_nomid"].forEach(i=>$(i).addEventListener("change",()=>{if($("f_accion").value==="Creación"){commitLearn();updateCreation()}}));
 ["f_tipo","f_nomloc","f_nomid"].forEach(i=>$(i).addEventListener("input",()=>{if(i!=="f_tipo")$("f_nomprop").dataset.src="";if(i==="f_nomid")$("f_nomid").dataset.src="user";updateCreation()}));
 $("f_nomprop").addEventListener("input",()=>{$("f_nomprop").dataset.src="user";updateCreation()});
@@ -832,7 +840,7 @@ $("scanBtn").onclick=async()=>{if(!("BarcodeDetector" in window)){alert("Este na
 function stopScan(){scanning=false;if(stream)stream.getTracks().forEach(t=>t.stop());$("scanModal").classList.add("hide")}
 $("scanClose").onclick=stopScan;
 /* ---------- listado de equipos ---------- */
-const fields=["activo","accion","nomloc","nomid","nomprop","tipo","tequipo","tobjeto","perfil","marca","modelo","serie","usuario","ubic","estado","obs"];
+const fields=["activo","accion","ut","nomloc","nomid","nomprop","tipo","tequipo","tobjeto","perfil","marca","modelo","serie","usuario","ubic","estado","obs"];
 fields.forEach(k=>$("f_"+k).addEventListener("input",ev=>{ev.target.dataset.src="user"}));
 $("f_eq").addEventListener("change",()=>{if(compOf)return;const k=$("f_eq").value.split(" — ")[0].trim().toUpperCase();if(EQMAP[k]){$("f_eq").dataset.src="list";selectEq(k,false)}else if(!k){$("f_eq").dataset.src="";selectEq("",false)}else if($("f_accion").value==="Creación"&&/^[A-Z]+-\d+$/.test(k)){curTag=k;$("f_eq").value=k;$("f_eq").dataset.src="user";renderPhotos();$("f_nomprop").dataset.src="";updateCreation()}});
 $("detTag").onclick=()=>{if(!photos[0]){$("ocrMsg").innerHTML='<div class="msg err">Primero toma la foto 1.</div>';return}runOCR(photos[0].blob,0)};
@@ -893,7 +901,8 @@ $("saveBtn").onclick=async()=>{const m=$("saveMsg");const miss=[];
  if(!curTag&&!$("f_activo").value.trim()&&!$("f_serie").value.trim()){m.innerHTML='<div class="msg err">Elige un equipo del listado o indica código de activo / serie.</div>';return}
  await Promise.all([...photos,...extras].map(p=>p&&p.tp));if(!$("f_accion").value)$("f_accion").value=EQMAP[curTag]&&!compOf?"Modificación":"Creación";const E=compOf?{}:(EQMAP[curTag]||{});const o={thumb:photos[0]&&photos[0].thumb||null,ocr:rawText,tec:getTec(),fecha:new Date().toISOString(),tag:curTag,nombre:E.n||"",sede:E.sede||"",ut:E.ut||"",fotos:[...photos,...extras].filter(Boolean).map(p=>p.blob),tagOficial:curOfi};
  if(compOf){o.padre=compOf.tag;o.sede=compOf.sede||"";o.ut=compOf.ut||"";o.nombre=((compOf.nombre||compOf.tag)+" › "+($("f_tipo").value.trim()||"Componente")).slice(0,120)}
- fields.forEach(k=>o[k]=$("f_"+k).value.trim());if(editingId)o.id=editingId;
+ const prevUt=o.ut,prevSede=o.sede;fields.forEach(k=>o[k]=$("f_"+k).value.trim());if(editingId)o.id=editingId;
+ if(o.accion==="Creación"&&!compOf&&o.ut){const cs={};EQUIPOS.filter(e=>e.ut===o.ut&&e.sede).forEach(e=>cs[e.sede]=(cs[e.sede]||0)+1);const bs=Object.keys(cs).sort((a,b)=>cs[b]-cs[a])[0];if(bs&&!prevSede)o.sede=bs}else{o.ut=prevUt}
  commitLearn();if(o.accion==="Creación"&&!compOf&&$("f_nomprop").value.trim())o.nombre=$("f_nomprop").value.trim();
  await put(o);m.innerHTML='<div class="msg ok">✔ Equipo guardado.</div>';clearForm(false);refresh();eqProgress()};
 function clearForm(msg=true){$("f_eq").dataset.src="";$("f_nomid").dataset.src="auto";$("sg_loc").innerHTML="";$("crBox").classList.add("hide");compOf=null;curOfi="";setCompBar();setTec([]);showRaw("");curTag="";$("f_eq").value="";$("eqInfo").innerHTML="";photos=[null,null,null,null];extras=[];editingId=null;fields.forEach(k=>{const e=$("f_"+k);if(e.tagName==="SELECT")e.selectedIndex=0;else{e.value="";e.dataset.src=""}});$("sug").innerHTML="";$("ocrMsg").innerHTML="";if(msg)$("saveMsg").innerHTML="";renderPhotos()}
@@ -958,7 +967,7 @@ renderPhotos();
 try{setEquipos(JSON.parse(localStorage.getItem("lev_equipos")||"[]"),false)}catch(e){setEquipos([],false)}
 $("boot").style.display="none";
 try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register("sw.js").then(function(reg){reg.update&&reg.update();reg.addEventListener("updatefound",function(){var w=reg.installing;if(w)w.addEventListener("statechange",function(){if(w.state==="installed"&&navigator.serviceWorker.controller)newVer()})})}).catch(function(){});var had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener("controllerchange",function(){if(had)newVer();had=true})}}catch(e){}
-const APP_V="lev-v28";$("appV").textContent=APP_V.replace("lev-","");
+const APP_V="lev-v29";$("appV").textContent=APP_V.replace("lev-","");
 $("updApp").onclick=async()=>{const m=$("updMsg");m.innerHTML='<div class="msg">Buscando…</div>';
  try{const r=await fetch("sw.js?_="+Date.now(),{cache:"no-store"});const v=((await r.text()).match(/const V="([^"]+)"/)||[])[1];
   if(v===APP_V){m.innerHTML='<div class="msg ok">Ya tienes la última versión ('+v.replace("lev-","")+').</div>';return}
