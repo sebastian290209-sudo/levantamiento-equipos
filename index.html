@@ -36,7 +36,7 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 <noscript><div style="background:#fff3cd;padding:14px">Este visor no ejecuta JavaScript. Abre la aplicación con Chrome o Safari.</div></noscript>
 <div id="boot">⏳ Cargando… Si este mensaje no desaparece, el visor donde abriste el archivo (WhatsApp, correo, Archivos, vista previa) no ejecuta la aplicación. Ábrela desde el enlace HTTPS o con Chrome / Safari.</div>
 <script>window.addEventListener("error",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+(e.message||e)+" — toma captura y envíala para corregirlo."}});window.addEventListener("unhandledrejection",function(e){var b=document.getElementById("errBar");if(b){b.style.display="block";b.textContent="⚠ Error: "+((e.reason&&e.reason.message)||e.reason)}});</script>
-<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v27</small></h1>
+<header><h1>📋 Levantamiento de equipos <small style="font-weight:400;opacity:.7">v28</small></h1>
 <nav><button id="nForm" class="on">Nuevo</button><button id="nList">Registros (<span id="cnt">0</span>)</button><button id="nExp">Exportar</button></nav></header>
 <main>
 <section id="vForm">
@@ -63,6 +63,7 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 </div>
 <div class="card">
 <b>Fotos del equipo</b> <small>(mínimo 4; la 4ª debe mostrar la placa)</small>
+<div style="margin:6px 0"><button class="btn sec sm" type="button" id="galBtn">🖼 Elegir varias fotos de la galería</button> <small id="galInfo">Se reparten en orden de captura desde la primera sección libre.</small></div>
 <div class="photos" id="photos"></div>
 <div id="ocrMsg"></div>
 </div>
@@ -117,7 +118,8 @@ small{color:#5b6b80}.trow{display:grid;grid-template-columns:1fr 1fr auto;gap:6p
 </div></section>
 </main>
 <input type="file" id="cam" accept="image/*" capture="environment" class="hide">
-<input type="file" id="gal" accept="image/*" class="hide">
+<input type="file" id="gal" accept="image/*" multiple class="hide">
+<input type="file" id="galMulti" accept="image/*" multiple class="hide">
 <div id="cropModal" class="hide" style="position:fixed;inset:0;background:#111;z-index:10;color:#fff;text-align:center;display:flex;flex-direction:column"><div id="cropInfo" style="padding:8px;font-size:14px"></div><div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:center"><canvas id="cropCv" style="touch-action:none;max-width:100%"></canvas></div><div style="padding:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn sec" id="cropCancel">Cancelar</button><button class="btn sec" id="cropWhole">Leer toda la foto</button><button class="btn" id="cropGo">🔍 Leer zona</button></div></div>
 <div id="camModal" class="hide" style="position:fixed;inset:0;background:#000;z-index:9;color:#fff;text-align:center;display:flex;flex-direction:column"><div id="camLbl" style="padding:8px;font-weight:600"></div><video id="cvid" playsinline muted style="flex:1;min-height:0;width:100%;object-fit:contain"></video><div style="padding:12px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn sec" id="camGal">🖼 Galería</button><button class="btn" id="camShot" style="font-size:18px;padding:14px 26px">📸 Capturar</button><button class="btn sec" id="camClose">Listo</button></div><div id="camCnt" style="padding-bottom:10px;font-size:13px"></div></div>
 <div id="scanModal" class="hide" style="position:fixed;inset:0;background:#000d;z-index:9;padding:14px;color:#fff;text-align:center"><video id="vid" playsinline style="max-width:100%;max-height:70vh"></video><p id="scanTxt">Apunta al código…</p><button class="btn" id="scanClose">Cerrar</button></div>
@@ -143,10 +145,11 @@ function show(v){["Form","List","Exp"].forEach(x=>{$("v"+x).classList.toggle("hi
 $("nForm").onclick=()=>show("Form");$("nList").onclick=()=>show("List");$("nExp").onclick=()=>show("Exp");
 /* ---------- fotos ---------- */
 function renderPhotos(){setTimeout(updateAi,0);const el=$("photos");el.innerHTML="";
- const mk=(label,p,i,extra)=>{const d=document.createElement("div");d.className="slot "+(p?"ok":"req");
+ const mk=(label,p,i,extra)=>{const d=document.createElement("div");d.className="slot "+(p?"ok":"req");if(!extra)d.dataset.slot=i;
   d.innerHTML=p?`${p.url?`<img src="${p.url}">`:p.pending?`<div style="padding:10px;font-size:12px;color:#14633a">✔ Foto guardada<br>⏳ preparando vista previa…</div>`:`<div style="padding:10px;font-size:12px;color:#14633a">✔ Foto guardada<br>(sin vista previa)</div>`}<div class="tag">${curTag?curTag+" · ":""}${label}</div><button class="x" type="button">×</button>${extra?'<button class="x pl" type="button" data-plate="1" style="left:4px;right:auto;background:#0b5cab;font-size:13px;width:auto;padding:0 8px;border-radius:12px">🔍 placa</button>':""}`:`📷<br>${label}`;
-  d.onclick=ev=>{if(ev.target.dataset&&ev.target.dataset.plate){ev.stopPropagation();openCrop(p.blob);return}if(ev.target.className==="x"){if(extra)extras.splice(i,1);else photos[i]=null;renderPhotos();return}pick(i,extra)};el.appendChild(d)};
+  d.onclick=ev=>{if(ev.target.dataset&&ev.target.dataset.mv){ev.stopPropagation();movePhoto(i,+ev.target.dataset.mv);return}if(ev.target.dataset&&ev.target.dataset.plate){ev.stopPropagation();openCrop(p.blob);return}if(ev.target.className==="x"){if(extra)extras.splice(i,1);else photos[i]=null;renderPhotos();return}pick(i,extra)};el.appendChild(d)};
  SLOTS.forEach((l,i)=>mk(l,photos[i],i,false));
+ [...el.querySelectorAll(".slot.ok[data-slot]")].forEach(d=>{const i=+d.dataset.slot;const mv=(t,v,st)=>{const b=document.createElement("button");b.type="button";b.className="x mv";b.dataset.mv=v;b.textContent=t;b.style.cssText="top:auto;bottom:24px;"+st+";border-radius:6px;width:30px;background:#0b5cab";d.appendChild(b)};if(i>0)mv("◀","-1","left:4px");if(i<3)mv("▶","1","right:4px")});
  extras.forEach((p,i)=>mk("Extra "+(i+1),p,i,true));
  const a=document.createElement("div");a.className="slot";a.innerHTML="➕<br>Foto adicional";a.onclick=()=>pick(extras.length,true);el.appendChild(a)}
 let EQUIPOS=[],EQMAP={};
@@ -168,12 +171,12 @@ async function pick(i,extra){camTarget={i,extra};$("camModal").classList.remove(
 function closeCam(){if(cstream)cstream.getTracks().forEach(t=>t.stop());cstream=null;track=null;$("camModal").classList.add("hide")}
 $("camClose").onclick=closeCam;
 $("camGal").onclick=()=>{$("gal").click()};
-async function addPhoto(blob){blob=await fixType(blob);const {i,extra}=camTarget;const p={blob,url:"",thumb:null,pending:true};
+async function addPhoto(blob,quiet){blob=await fixType(blob);const {i,extra}=camTarget;const p={blob,url:"",thumb:null,pending:true};
  if(extra)extras[i]=p;else photos[i]=p;renderPhotos();camTarget=nextTarget();if(!$("camModal").classList.contains("hide"))camLabel();
  await new Promise(r=>setTimeout(r,30)); // deja pintar el recuadro antes de trabajar
  p.tp=mkPhoto(blob).then(q=>{p.url=q.url;p.thumb=q.thumb;p.err=q.err;p.pending=false;renderPhotos()});
  if(!extra&&i===3)openCrop(blob);
- if(extra)askExtra(p)}
+ if(extra&&!quiet)askExtra(p)}
 function askExtra(p){const m=$("ocrMsg");m.innerHTML='<div class="msg" style="line-height:2.2">📎 Foto adicional guardada. ¿Qué es?<br><button class="btn sec sm" type="button" id="xNone">Solo foto adicional</button> <button class="btn sm" type="button" id="xAct">🏷 Código de activo fijo</button> <button class="btn sec sm" type="button" id="xPl">🔍 Placa (leer datos)</button></div>';
  $("xNone").onclick=()=>{m.innerHTML=""};
  $("xPl").onclick=()=>{m.innerHTML="";openCrop(p.blob)};
@@ -189,10 +192,22 @@ $("camShot").onclick=async()=>{if(!cstream)return;let blob=null;
 // archivo original, sin recomprimir
 // Copia el archivo a memoria de inmediato: en Chrome Android el permiso del File se pierde si se lee tarde
 async function slurp(f){let err;for(let k=0;k<3;k++){try{const buf=await f.arrayBuffer();return new Blob([buf],{type:f.type||""})}catch(e){err=e;await new Promise(r=>setTimeout(r,300))}}throw err}
-async function fromFile(e){const f=e.target.files[0];if(!f){e.target.value="";return}
+async function fromFile(e){const fl=[...e.target.files];if(fl.length>1){e.target.value="";return bulkAdd(fl)}const f=fl[0];if(!f){e.target.value="";return}
  let mem;try{mem=await slurp(f)}catch(er){e.target.value="";$("ocrMsg").innerHTML='<div class="msg err"><b>No se pudo leer la foto del selector</b> ('+String(er.message||er).replace(/</g,"&lt;")+').<br>Vuelve a elegirla (si sigue igual, cópiala a otra carpeta o tómala de nuevo).</div>';return}
  e.target.value="";if(!camTarget)camTarget=nextTarget();await addPhoto(mem)}
-$("cam").onchange=fromFile;$("gal").onchange=fromFile;
+$("cam").onchange=fromFile;$("gal").onchange=fromFile;$("galMulti").onchange=fromFile;
+$("galBtn").onclick=()=>{camTarget=nextTarget();$("galMulti").click()};
+// varias fotos de la galería: copiar todas a memoria, ordenar por hora de captura y repartir desde la sección elegida
+async function bulkAdd(files){const m=$("ocrMsg");closeCam();const start=camTarget||nextTarget();
+ m.innerHTML='<div class="msg">⏳ Leyendo '+files.length+' fotos de la galería…</div>';
+ const items=[];for(const f of files){try{items.push({f,blob:await slurp(f)})}catch(er){m.innerHTML='<div class="msg err">No se pudo leer «'+String(f.name).replace(/</g,"&lt;")+'»: '+String(er.message||er).replace(/</g,"&lt;")+'. Vuelve a elegirlas.</div>';return}}
+ items.sort((a,b)=>(a.f.lastModified||0)-(b.f.lastModified||0)||String(a.f.name).localeCompare(String(b.f.name),undefined,{numeric:true}));
+ const base=start.extra?4+start.i:start.i;let n=0;
+ for(let k=0;k<items.length;k++){const s0=base+k;camTarget=s0<4?{i:s0,extra:false}:{i:s0-4,extra:true};await addPhoto(items[k].blob,true);n++}
+ camTarget=nextTarget();
+ m.innerHTML='<div class="msg ok">✔ '+n+' fotos repartidas en orden de captura desde «'+(start.extra?"Foto adicional "+(start.i+1):SLOTS[start.i])+'». Si alguna quedó en otra sección, usa las flechas ◀ ▶ de cada foto para moverla.</div>'}
+function movePhoto(i,d){const j=i+d;if(j<0||j>3)return;const t=photos[i];photos[i]=photos[j];photos[j]=t;renderPhotos();
+ if(photos[3]&&(i===3||j===3)){$("ocrMsg").innerHTML='<div class="msg">La foto de la placa cambió de lugar. Toca la foto 4 y elige «Recortar y leer la placa» si quieres releerla.</div>'}}
 /* ---------- datos técnicos ---------- */
 function tecRow(k="",v=""){const d=document.createElement("div");d.className="trow";d.innerHTML='<input placeholder="Dato (ej. Potencia)"><input placeholder="Valor (ej. 15 kW)"><button class="btn red sm" type="button">×</button>';const [a,b,x]=d.children;a.value=k;b.value=v;x.onclick=()=>d.remove();$("tec").appendChild(d)}
 function getTec(){return [...$("tec").children].map(d=>({k:d.children[0].value.trim(),v:d.children[1].value.trim()})).filter(o=>o.k||o.v)}
@@ -943,7 +958,7 @@ renderPhotos();
 try{setEquipos(JSON.parse(localStorage.getItem("lev_equipos")||"[]"),false)}catch(e){setEquipos([],false)}
 $("boot").style.display="none";
 try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register("sw.js").then(function(reg){reg.update&&reg.update();reg.addEventListener("updatefound",function(){var w=reg.installing;if(w)w.addEventListener("statechange",function(){if(w.state==="installed"&&navigator.serviceWorker.controller)newVer()})})}).catch(function(){});var had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener("controllerchange",function(){if(had)newVer();had=true})}}catch(e){}
-const APP_V="lev-v27";$("appV").textContent=APP_V.replace("lev-","");
+const APP_V="lev-v28";$("appV").textContent=APP_V.replace("lev-","");
 $("updApp").onclick=async()=>{const m=$("updMsg");m.innerHTML='<div class="msg">Buscando…</div>';
  try{const r=await fetch("sw.js?_="+Date.now(),{cache:"no-store"});const v=((await r.text()).match(/const V="([^"]+)"/)||[])[1];
   if(v===APP_V){m.innerHTML='<div class="msg ok">Ya tienes la última versión ('+v.replace("lev-","")+').</div>';return}
